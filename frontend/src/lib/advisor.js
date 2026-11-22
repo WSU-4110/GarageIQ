@@ -1,4 +1,4 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
+const API_BASE = (import.meta.env?.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
 
 export async function getAdvice(user, vehicle, question, installedMods = []) {
   const headers = { "Content-Type": "application/json" };
