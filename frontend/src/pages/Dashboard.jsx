@@ -9,9 +9,9 @@ import { activeIndex, getVehicles, payloadForVehicles } from "../lib/vehicleData
 import { saveUserProfile } from "../lib/userProfile.js";
 import { calculateReminder } from "../lib/maintenanceRules.js";
 import { getCheckWorkflow, getVisibleReminders } from "../lib/maintenanceWorkflow.js";
-
-const carImage =
-  "https://images.unsplash.com/photo-1486006920555-c77dcf18193c?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=85&w=1600";
+import { getUserPhotoUrl, getVehiclePhotoUrl } from "../lib/profileImages.js";
+import UserAvatar from "../components/UserAvatar.jsx";
+import UserProfileModal from "../components/UserProfileModal.jsx";
 
 const paths = {
   grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
@@ -53,6 +53,7 @@ export default function Dashboard() {
   const [active, setActive] = useState("Overview");
   const [menuOpen, setMenuOpen] = useState(false);
   const [toast, setToast] = useState("");
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   const displayName =
     profile?.name || user?.displayName || user?.email?.split("@")[0] || "Driver";
@@ -108,12 +109,8 @@ export default function Dashboard() {
       };
     });
   const recentModifications = modifications.slice(0, 3);
-  const initials = displayName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join("");
+  const userPhotoUrl = getUserPhotoUrl(profile, user);
+  const activeVehiclePhotoUrl = getVehiclePhotoUrl(activeVehicle);
 
   const notify = (message) => {
     setToast(message);
@@ -191,14 +188,21 @@ export default function Dashboard() {
         <div className="garage-switcher">
           <p className="eyebrow">Active vehicle</p>
           {activeVehicle ? <div className="garage-vehicle-combo"><button className="garage-vehicle-combo-profile" onClick={() => navigate("/vehicle")} title="View vehicle profile">
-            <span className="mini-car"><img src={carImage} alt="" /></span>
+            <span className="mini-car"><img src={activeVehiclePhotoUrl} alt="" /></span>
             <span><strong>{activeVehicle.Nickname || vehicleName}</strong><small>Vehicle profile</small></span>
           </button><select aria-label="Switch active vehicle" title="Switch active vehicle" value={vehicleIndex} onChange={handleVehicleChange}>{vehicles.map((vehicle, index) => <option key={vehicle.id || index} value={index}>{vehicle.Nickname || [vehicle.Year, vehicle.Make, vehicle.Model, vehicle.Trim].filter(Boolean).join(" ") || vehicle.Car || "New vehicle"}</option>)}</select></div> : <button onClick={() => navigate("/vehicle")}><span><strong>Add your vehicle</strong><small>Vehicle profile</small></span></button>}
         </div>
 
         <div className="sidebar-footer">
-          <div className="avatar">{initials}</div>
-          <div><strong>{displayName}</strong><span>{user?.email}</span></div>
+          <button
+            type="button"
+            className="sidebar-profile-trigger"
+            onClick={() => setProfileModalOpen(true)}
+            title="Edit driver profile & photo"
+          >
+            <UserAvatar photoUrl={userPhotoUrl} displayName={displayName} />
+            <div><strong>{displayName}</strong><span>{user?.email}</span></div>
+          </button>
           <button onClick={handleSignOut} aria-label="Sign out" title="Sign out">Sign out</button>
         </div>
       </aside>
@@ -223,7 +227,7 @@ export default function Dashboard() {
           </section>
 
           <section className="hero-card">
-            <img src={carImage} alt="Black performance car in a workshop" />
+            <img src={activeVehiclePhotoUrl} alt={vehicleName || "Vehicle in a workshop"} />
             <div className="hero-shade" />
             <div className="car-title">
               <span className="status-dot">PRIMARY BUILD</span>
@@ -310,6 +314,15 @@ export default function Dashboard() {
       </main>
 
       {menuOpen && <button className="backdrop" onClick={() => setMenuOpen(false)} aria-label="Close menu" />}
+      <UserProfileModal
+        open={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+        user={user}
+        profile={profile}
+        displayName={displayName}
+        currentPhotoUrl={userPhotoUrl}
+        onSaved={notify}
+      />
       {toast && <div className="toast"><Icon name="check" size={16} />{toast}</div>}
     </div>
   );
