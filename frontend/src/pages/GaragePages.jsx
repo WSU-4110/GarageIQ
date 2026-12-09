@@ -12,8 +12,8 @@ import ModMaintenanceSection from '../components/ModMaintenanceSection.jsx';
 import MaintenanceOverview from '../components/MaintenanceOverview.jsx';
 import LinkedReminderEditor, { LinkedModReminders } from '../components/LinkedReminderEditor.jsx';
 import { getEffectiveMaintenancePlan } from '../lib/modMaintenanceIntervals.js';
+import { getVehiclePhotoUrl } from '../lib/profileImages.js';
 
-const GARAGE_CAR_IMAGE = "https://images.unsplash.com/photo-1486006920555-c77dcf18193c?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=85&w=1600";
 const categories = ['Exhaust','Intake','Suspension','Wheels','Brakes','Tune','Interior','Custom'];
 const categoryIcons = { Exhaust:'♨', Intake:'≋', Suspension:'⚙', Wheels:'◉', Brakes:'◎', Tune:'⚡', Interior:'▣', Custom:'✦' };
 const brands = ['OEM','AEM','Akrapovič','APR','BBS','Bilstein','Borla','Cobb','Cusco','Eventuri','Garrett','HKS','Invidia','KW','Mishimoto','Perrin','RaceChip','STI','Tein','Tomei','Whiteline','Other'];
@@ -33,7 +33,7 @@ function Frame({title,kicker,subtitle,selected,children,extra}){
     {children}</main></div>;
 }
 function VehicleCard({vehicle}){
-  return <section className="garage-vehicle-card"><div className="garage-car-art" aria-hidden="true"><img className="garage-shared-vehicle-img" src={GARAGE_CAR_IMAGE} alt="Vehicle in a garage" /></div><div><strong>{vehicle?.Nickname||vehicleLabel(vehicle)}</strong><p>{vehicleLabel(vehicle)}</p><small>{vehicle?.Mileage ? `${Number(vehicle.Mileage).toLocaleString()} miles` : 'Mileage not set'}</small></div><Link className="secondary-button" to="/vehicle">Edit vehicle</Link></section>;
+  return <section className="garage-vehicle-card"><div className="garage-car-art" aria-hidden="true"><img className="garage-shared-vehicle-img" src={getVehiclePhotoUrl(vehicle)} alt="Vehicle in a garage" /></div><div><strong>{vehicle?.Nickname||vehicleLabel(vehicle)}</strong><p>{vehicleLabel(vehicle)}</p><small>{vehicle?.Mileage ? `${Number(vehicle.Mileage).toLocaleString()} miles` : 'Mileage not set'}</small></div><Link className="secondary-button" to="/vehicle">Edit vehicle</Link></section>;
 }
 function BrandField({brand,onChange}){
   const preset=brands.some(x=>x.toLowerCase()===String(brand||'').toLowerCase());

@@ -1,6 +1,6 @@
 // GarageIQ vehicle-scoped data. Older accounts may only have top-level fields.
 export const emptyVehicle = () => ({
-  id: crypto.randomUUID(), Nickname: '', Year: '', Make: '', Model: '', Trim: '', Mileage: '',
+  id: crypto.randomUUID(), Nickname: '', Year: '', Make: '', Model: '', Trim: '', Mileage: '', photoUrl: '',
   Modifications: [], Services: [], Reminders: [], ModMaintenanceIntervals: [], HiddenMaintenanceReminders: [], ModMaintenanceCheckDecisions: [], OneTimeMaintenanceChecks: [], BuildHistory: [],
 });
 
@@ -27,7 +27,7 @@ export function getVehicles(profile) {
   return [{
     ...emptyVehicle(), id: 'legacy-0', Nickname: profile.Nickname || '',
     Year: profile.Year || '', Make: profile.Make || '', Model: profile.Model || '',
-    Trim: profile.Trim || '', Mileage: profile.Mileage || '', Car: profile.Car || '',
+    Trim: profile.Trim || '', Mileage: profile.Mileage || '', Car: profile.Car || '', photoUrl: profile.photoUrl || '',
     Modifications: profile.Modifications || [], Services: profile.Services || [],
     Reminders: profile.Reminders || [], ModMaintenanceIntervals: profile.ModMaintenanceIntervals || [], HiddenMaintenanceReminders: profile.HiddenMaintenanceReminders || [], ModMaintenanceCheckDecisions: profile.ModMaintenanceCheckDecisions || [], OneTimeMaintenanceChecks: profile.OneTimeMaintenanceChecks || [], BuildHistory: profile.BuildHistory || [],
   }];
@@ -45,7 +45,7 @@ export function getActiveVehicle(profile) {
 export function legacyMirror(vehicle) {
   return {
     Nickname: vehicle?.Nickname || '', Year: vehicle?.Year || '', Make: vehicle?.Make || '',
-    Model: vehicle?.Model || '', Trim: vehicle?.Trim || '', Mileage: vehicle?.Mileage || '',
+    Model: vehicle?.Model || '', Trim: vehicle?.Trim || '', Mileage: vehicle?.Mileage || '', photoUrl: vehicle?.photoUrl || '',
     Car: vehicle ? vehicleLabel(vehicle) : '', Modifications: vehicle?.Modifications || [],
     Services: vehicle?.Services || [], Reminders: vehicle?.Reminders || [], ModMaintenanceIntervals: vehicle?.ModMaintenanceIntervals || [], HiddenMaintenanceReminders: vehicle?.HiddenMaintenanceReminders || [], ModMaintenanceCheckDecisions: vehicle?.ModMaintenanceCheckDecisions || [], OneTimeMaintenanceChecks: vehicle?.OneTimeMaintenanceChecks || [],
     BuildHistory: vehicle?.BuildHistory || [],

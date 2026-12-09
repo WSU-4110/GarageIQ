@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import useAuth from '../hooks/useAuth.js';
@@ -22,6 +22,12 @@ import {
 
 import GarageSidebar from '../components/GarageSidebar.jsx';
 import { digitsOnly, isOdometer } from '../lib/maintenanceRules.js';
+import {
+  compressImageFile,
+  getVehiclePhotoUrl,
+  hasCustomVehiclePhoto,
+  isValidImageUrl,
+} from '../lib/profileImages.js';
 
 const vehicleProfiles = new VehicleProfileRepository(saveUserProfile);
 
@@ -32,6 +38,10 @@ export default function VehicleProfile() {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [photoError, setPhotoError] = useState('');
+  const [showPhotoUrl, setShowPhotoUrl] = useState(false);
+  const [photoUrlInput, setPhotoUrlInput] = useState('');
+  const photoInputRef = useRef(null);
 
   const [makes, setMakes] = useState(fallbackMakes);
 
@@ -145,6 +155,40 @@ export default function VehicleProfile() {
     });
 
     setMessage('');
+  }
+
+  async function handlePhotoUpload(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setPhotoError('');
+    try {
+      const compressed = await compressImageFile(file, {
+        maxSize: 960,
+        quality: 0.82,
+      });
+      update('photoUrl', compressed);
+      setShowPhotoUrl(false);
+      setPhotoUrlInput('');
+    } catch (uploadError) {
+      setPhotoError(uploadError.message);
+    }
+  }
+
+  function applyPhotoUrl() {
+    const trimmed = photoUrlInput.trim();
+    if (!trimmed) {
+      setPhotoError('Enter an image URL or upload a photo.');
+      return;
+    }
+    if (!isValidImageUrl(trimmed)) {
+      setPhotoError('Enter a valid http:// or https:// image URL.');
+      return;
+    }
+    setPhotoError('');
+    update('photoUrl', trimmed);
+    setShowPhotoUrl(false);
+    setPhotoUrlInput('');
   }
 
   async function save(
@@ -339,9 +383,86 @@ export default function VehicleProfile() {
         )}
 
         <section className="garage-panel garage-profile-layout">
-          <div className="vehicle-photo-placeholder garage-photo-patched">
-            <img src="https://images.unsplash.com/photo-1486006920555-c77dcf18193c?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=85&w=1600" alt="Garage vehicle placeholder" />
-            <span>Vehicle profile</span>
+          <div className="vehicle-photo-column">
+            <div className="vehicle-photo-placeholder garage-photo-patched">
+              <img
+                src={getVehiclePhotoUrl(vehicle)}
+                alt={vehicle.Nickname || vehicleLabel(vehicle)}
+              />
+              <span>
+                {hasCustomVehiclePhoto(vehicle)
+                  ? vehicle.Nickname || vehicleLabel(vehicle)
+                  : 'Vehicle profile'}
+              </span>
+            </div>
+
+            <div className="vehicle-photo-controls">
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={handlePhotoUpload}
+              />
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => photoInputRef.current?.click()}
+                disabled={saving}
+              >
+                Upload photo
+              </button>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => {
+                  setPhotoError('');
+                  setShowPhotoUrl((prev) => !prev);
+                }}
+                disabled={saving}
+              >
+                {showPhotoUrl ? 'Hide URL' : 'Use image URL'}
+              </button>
+              {hasCustomVehiclePhoto(vehicle) && (
+                <button
+                  type="button"
+                  className="profile-remove-link"
+                  onClick={() => {
+                    setPhotoError('');
+                    update('photoUrl', '');
+                  }}
+                  disabled={saving}
+                >
+                  Remove photo
+                </button>
+              )}
+            </div>
+
+            {showPhotoUrl && (
+              <div className="profile-url-row">
+                <input
+                  type="url"
+                  value={photoUrlInput}
+                  onChange={(e) => setPhotoUrlInput(e.target.value)}
+                  placeholder="https://example.com/my-car.jpg"
+                  aria-label="Vehicle photo URL"
+                />
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={applyPhotoUrl}
+                  disabled={saving}
+                >
+                  Apply
+                </button>
+              </div>
+            )}
+
+            {photoError && (
+              <p className="form-message error-message" role="alert">
+                {photoError}
+              </p>
+            )}
           </div>
 
           <div className="vehicle-fields">
@@ -562,7 +683,11 @@ export default function VehicleProfile() {
                 disabled={saving}
               >
                 <span className="vehicle-thumb">
-                  🚘
+                  {hasCustomVehiclePhoto(v) ? (
+                    <img src={v.photoUrl} alt="" />
+                  ) : (
+                    '🚘'
+                  )}
                 </span>
 
                 <span>
