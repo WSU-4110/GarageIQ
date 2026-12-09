@@ -13,7 +13,28 @@ export async function getModels(make, year, signal) {
   const data = await response.json();
   return [...new Set((data.Results || []).map(x => x.Model_Name).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
 }
-export const supportedPlatforms = [];
+// Mirrors the platform folders in backend/app/data/mods (each _platform.yaml chain).
+// Update this list when a platform folder is added there.
+export const supportedPlatforms = [
+  { make: 'Chevrolet', model: 'Corvette', yearFrom: 1997, yearTo: 2004 },
+  { make: 'Honda', model: 'Civic', yearFrom: 2016, yearTo: 2021 },
+  { make: 'Honda', model: 'Civic', yearFrom: 2012, yearTo: 2015, trims: ['Si'] },
+  { make: 'Kia', model: 'Stinger', yearFrom: 2018, yearTo: 2023 },
+  { make: 'Subaru', model: 'WRX', yearFrom: 2015, yearTo: 2021 },
+  { make: 'Toyota', model: 'Supra', yearFrom: 1993, yearTo: 2002 },
+];
+
+const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+
+function platformMatches(platform, vehicle) {
+  const year = Number(vehicle.Year);
+  const from = platform.yearFrom ?? platform.year;
+  const to = platform.yearTo ?? platform.year;
+  return Number.isFinite(year) && year >= Number(from) && year <= Number(to)
+    && same(platform.make, vehicle.Make) && same(platform.model, vehicle.Model)
+    && (!platform.trims?.length || platform.trims.some(trim => same(trim, vehicle.Trim)));
+}
+
 export function supportsRecommendations(vehicle) {
-  return supportedPlatforms.some(x => String(x.year) === String(vehicle?.Year) && x.make?.toLowerCase() === vehicle?.Make?.toLowerCase() && x.model?.toLowerCase() === vehicle?.Model?.toLowerCase());
+  return Boolean(vehicle) && supportedPlatforms.some(platform => platformMatches(platform, vehicle));
 }
