@@ -17,6 +17,7 @@ export default function ShopFinder() {
   const { profile, loading: profileLoading } = useUserProfile();
   const vehicle = getActiveVehicle(profile);
   const [location, setLocation] = useState('');
+  const [radiusMiles, setRadiusMiles] = useState(50);
   const [service, setService] = useState('performance');
   const [useVehicle, setUseVehicle] = useState(true);
   const [shops, setShops] = useState([]);
@@ -29,7 +30,7 @@ export default function ShopFinder() {
     setError(''); setShops([]); setBusy(true); setSearched(false);
     try {
       const results = await shopSearchClient.search(user, {
-        location, service, make: useVehicle && vehicle ? vehicle.Make : '',
+        location, service, radiusMiles, make: useVehicle && vehicle ? vehicle.Make : '',
       });
       setShops(results);
       setSearched(true);
@@ -42,18 +43,22 @@ export default function ShopFinder() {
       <header className="garage-page-header"><div>
         <p className="eyebrow orange">GarageIQ • Shop discovery</p>
         <h1>Find performance shops</h1>
-        <p>Search real shop listings by ZIP code or city, service type and vehicle make.</p>
+        <p>Search real shop listings by US ZIP code or city and state, service type and vehicle make.</p>
       </div><Link className="secondary-button" to="/dashboard">← Back to overview</Link></header>
       <section className="garage-panel">
         <div className="garage-panel-heading"><div><p className="eyebrow">Location & expertise</p><h2>Search nearby shops</h2></div></div>
         <form className="shop-finder-form" onSubmit={handleSearch}>
-          <label>ZIP code or city
-            <input aria-label="ZIP code or city" placeholder="48212 or Detroit, MI" value={location} maxLength={100} minLength={2} onChange={event => setLocation(event.target.value)} required />
+          <label>ZIP code or city and state
+            <input aria-label="ZIP code or city and state" placeholder="48212 or Detroit, MI" value={location} maxLength={100} minLength={2} onChange={event => setLocation(event.target.value)} required />
           </label>
           <label>Service type
             <select aria-label="Service type" value={service} onChange={event => setService(event.target.value)}>
               {services.map(([value, title]) => <option key={value} value={value}>{title}</option>)}
             </select>
+          </label>
+          <label>Search radius: {radiusMiles} miles
+            <input type="range" min="1" max="200" value={radiusMiles} aria-label="Search radius"
+              aria-valuetext={`${radiusMiles} miles`} onChange={event => setRadiusMiles(Number(event.target.value))} />
           </label>
           <label className="shop-check">
             <input type="checkbox" checked={useVehicle} disabled={profileLoading || !vehicle?.Make} onChange={event => setUseVehicle(event.target.checked)} />
@@ -70,6 +75,7 @@ export default function ShopFinder() {
             <div className="shop-result-title"><h3>{shop.name}</h3>
               {typeof shop.rating === 'number' && <span className="shop-rating" aria-label={`${shop.rating.toFixed(1)} out of 5 on Google`}><span aria-hidden="true">★</span> {shop.rating.toFixed(1)} <small>Google</small></span>}
             </div>
+            {typeof shop.distance_miles === 'number' && <p>{shop.distance_miles.toFixed(1)} mi from search center</p>}
             {shop.address && <p className="shop-address"><span aria-hidden="true">⌖</span>{shop.address}</p>}
             {shop.phone && <p className="shop-phone"><a href={`tel:${shop.phone.replace(/[^+\d]/g, '')}`}>{shop.phone}</a></p>}
           </div>
@@ -78,7 +84,7 @@ export default function ShopFinder() {
             {shop.website && <a className="secondary-button" href={shop.website} target="_blank" rel="noopener noreferrer">Website ↗</a>}
             {shop.maps_url && <a className="secondary-button" href={shop.maps_url} target="_blank" rel="noopener noreferrer">View on Maps ↗</a>}
           </div>
-        </article>)}</div> : <p className="empty-state">{searched ? 'No shops matched this search. Try another service or location.' : 'Enter a location and search to see real results.'}</p>}
+        </article>)}</div> : <p className="empty-state">{searched ? 'No shops matched this search. Try increasing the radius or changing the service or location.' : 'Enter a location and search to see real results.'}</p>}
         <p className="field-hint">Listings provided by Google Maps. Call the shop to confirm services and vehicle specialization.</p>
       </section>
     </main></div>;
