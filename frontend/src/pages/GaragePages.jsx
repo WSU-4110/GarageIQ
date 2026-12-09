@@ -3,7 +3,12 @@ import { Link } from 'react-router-dom';
 import useAuth from '../hooks/useAuth.js';
 import useUserProfile from '../hooks/useUserProfile.js';
 import { saveUserProfile } from '../lib/userProfile.js';
-import { toDateInputValue } from '../lib/profileDates.js';
+import {
+  BUILD_PRIORITIES, BUILD_STATUSES, normalizeModification, parseCost, validateBuildCosts,
+} from '../lib/buildPlanner.js';
+import BuildPlanner from '../components/BuildPlanner.jsx';
+import VehicleExportButton from '../components/VehicleExportButton.jsx';
+import { getVehicleServices } from '../lib/vehicleServices.js';
 import { getActiveVehicle, payloadForActiveUpdate, vehicleLabel } from '../lib/vehicleData.js';
 import GarageSidebar from '../components/GarageSidebar.jsx';
 import Advisor from './Advisor.jsx';
@@ -17,14 +22,8 @@ import { getVehiclePhotoUrl } from '../lib/profileImages.js';
 const categories = ['Exhaust','Intake','Suspension','Wheels','Brakes','Tune','Interior','Custom'];
 const categoryIcons = { Exhaust:'♨', Intake:'≋', Suspension:'⚙', Wheels:'◉', Brakes:'◎', Tune:'⚡', Interior:'▣', Custom:'✦' };
 const brands = ['OEM','AEM','Akrapovič','APR','BBS','Bilstein','Borla','Cobb','Cusco','Eventuri','Garrett','HKS','Invidia','KW','Mishimoto','Perrin','RaceChip','STI','Tein','Tomei','Whiteline','Other'];
-const defaultMod = () => ({category:'Exhaust',title:'',brand:'',status:'Installed',date:'',notes:''});
 const defaultService = () => ({name:'',type:'Maintenance',date:'',mileage:'',notes:''});
-const initialMods = v => Array.isArray(v?.Modifications) ? v.Modifications.map(x=>typeof x==='string' ? {...defaultMod(),title:x,category:'Custom'}:{...defaultMod(),...x}) : [];
-const initialServices = v => Array.isArray(v?.Services) ? v.Services : [
-  {name:'Oil change',type:'Maintenance',date:toDateInputValue(v?.LastOilChange),mileage:'',notes:''},
-  {name:'Tire rotation',type:'Maintenance',date:toDateInputValue(v?.LastTireRotation),mileage:'',notes:''},
-  {name:'Transmission service',type:'Maintenance',date:toDateInputValue(v?.LastTransmissionService),mileage:'',notes:''},
-].filter(x=>x.date);
+const initialMods = vehicle => (vehicle?.Modifications ?? []).map(normalizeModification);
 const dateStr = d => d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}) : 'Not recorded';
 function pageDate(services) {const dates=services.map(s=>s.date).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d));return dates.length?dateStr(dates.sort().at(-1)):'Not recorded';}
 function Frame({title,kicker,subtitle,selected,children,extra}){
@@ -46,19 +45,65 @@ export function ModificationsPage(){
  useEffect(()=>{if(!loading&&window.location.hash==='#advisor')document.getElementById('advisor')?.scrollIntoView({behavior:'smooth',block:'start'});},[loading]);
  const vehicle=getActiveVehicle(profile);const [draft,setDraft]=useState(null);const [query,setQuery]=useState('');const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [open,setOpen]=useState(null);
 const rows = draft?.id === vehicle?.id ? (draft?.rows ?? initialMods(vehicle)) : initialMods(vehicle); const history=vehicle?.BuildHistory||[];
- const filtered=rows.map((r,i)=>({...r,index:i})).filter(r=>`${r.category} ${r.title} ${r.brand} ${r.notes}`.toLowerCase().includes(query.toLowerCase()));
+ const [statusFilter, setStatusFilter] = useState('');
+ const filtered = rows.map((mod, index) => ({ ...mod, index })).filter(mod =>
+   (!statusFilter || mod.status === statusFilter) &&
+   `${mod.category} ${mod.title} ${mod.brand} ${mod.notes}`.toLowerCase().includes(query.trim().toLowerCase()));
+ function addModification() {
+   setRows([...rows, normalizeModification({ status: statusFilter || 'Installed' })]);
+   setQuery('');
+ }
  function setRows(r){setDraft({id:vehicle?.id,rows:r});setMessage('');}
  function update(i,k,v){setRows(rows.map((r,j)=>i===j?{...r,[k]:v}:r));}
- async function persist(patch,success){if((patch.Modifications||rows).some(mod=>isFutureDate(mod.date))){setMessage('Modification installation dates cannot be in the future.');return;}setBusy(true);try{await saveUserProfile(user.uid,payloadForActiveUpdate(profile,patch));setDraft(null);setMessage(success);}catch(e){setMessage(`Could not save: ${e.message}`);}finally{setBusy(false);}}
+ async function persist(patch, success) {
+   const modifications = patch.Modifications.map(normalizeModification);
+   const validation = validateBuildCosts(modifications);
+   if (validation) { setMessage(validation); return; }
+   if (modifications.some(mod => isFutureDate(mod.date))) {
+     setMessage('Modification installation dates cannot be in the future.');
+     return;
+   }
+   const saved = modifications.map(mod => ({
+     ...mod, estimatedCost: parseCost(mod.estimatedCost), actualCost: parseCost(mod.actualCost),
+   }));
+   setBusy(true);
+   try {
+     await saveUserProfile(user.uid, payloadForActiveUpdate(profile, { ...patch, Modifications: saved }));
+     setDraft(null);
+     setMessage(success);
+   } catch (error) {
+     setMessage(`Could not save: ${error.message}`);
+   } finally {
+     setBusy(false);
+   }
+ }
  async function archive(){const suggested=`Version ${history.length+1}`;const label=window.prompt('Name this build snapshot:',suggested);if(!label?.trim())return;await persist({Modifications:rows,BuildHistory:[...history,{label:label.trim(),archivedAt:new Date().toISOString(),modifications:structuredClone(rows)}]},'Build version archived.');}
  async function restore(build){if(!window.confirm(`Restore “${build.label}”? Your current build will be archived first.`))return;await persist({Modifications:build.modifications||[],BuildHistory:[...history,{label:`Before restoring ${build.label} — ${new Date().toLocaleDateString()}`,archivedAt:new Date().toISOString(),modifications:structuredClone(rows)}]},'Build restored; previous build backed up.');}
  if(loading)return <div className="auth-page">Loading modifications…</div>;
- return <Frame title="Build log & modifications" kicker="Primary build" subtitle="Organize modifications, track installation details, and review your previous builds." selected="Modifications">
+ return <Frame title="Build log & modifications" kicker="Primary build" subtitle="Organize modifications, track installation details, and review your previous builds." selected="Modifications" extra={<VehicleExportButton key={vehicle?.id} vehicle={vehicle} />}>
  {error&&<p className="form-message error-message">{error}</p>}{vehicle?<VehicleCard vehicle={vehicle}/>:<p>Add a vehicle in My Garage to begin.</p>}
- <section className="garage-panel"><div className="garage-panel-heading"><div><p className="eyebrow">Modification log</p><h2>Your modifications</h2></div><input className="garage-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search modifications…"/></div>
+ {vehicle && <BuildPlanner modifications={rows} />}
+ <section className="garage-panel"><div className="garage-panel-heading"><div><p className="eyebrow">Modification log</p><h2>Your modifications</h2></div><div className="build-filters">
+   <input className="garage-search" aria-label="Search modifications" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search modifications…"/>
+   <select className="garage-search" aria-label="Filter by status" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
+     <option value="">All statuses</option>
+     {BUILD_STATUSES.map(status => <option key={status}>{status}</option>)}
+   </select>
+ </div></div>
  <div className="mod-editor-head"><span>Category</span><span>Modification name</span><span>Brand</span><span>Status</span><span>Date installed</span><span>Notes</span><span/></div>
- {filtered.map(mod=><div className="mod-editor-row" key={mod.index}><div className="garage-category-picker"><span aria-hidden="true">{categoryIcons[mod.category]||'🔧'}</span><select aria-label="Category" value={mod.category} onChange={e=>update(mod.index,'category',e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></div><input value={mod.title} onChange={e=>update(mod.index,'title',e.target.value)} placeholder="Modification name"/><BrandField brand={mod.brand} onChange={b=>update(mod.index,'brand',b)}/><select className={`garage-status-${String(mod.status).toLowerCase()}`} value={mod.status} onChange={e=>update(mod.index,'status',e.target.value)}><option>Installed</option><option>Planned</option><option>Researching</option></select><input type="date" max={todayLocalISO()} value={mod.date||''} onChange={e=>update(mod.index,'date',e.target.value)}/><input value={mod.notes||''} onChange={e=>update(mod.index,'notes',e.target.value)} placeholder="Notes"/><button className="row-remove" onClick={()=>setRows(rows.filter((_,i)=>i!==mod.index))} aria-label="Remove modification">×</button></div>)}
- {!filtered.length&&<p className="empty-state">No matching modifications.</p>}<div className="garage-actions"><button className="secondary-button" onClick={()=>setRows([...rows,defaultMod()])}>＋ Add row</button><button className="primary-button" disabled={busy||!vehicle} onClick={()=>persist({Modifications:rows},'Build log saved.')}>{busy?'Saving…':'Save build log'}</button></div>{message&&<p className="form-message" role="status">{message}</p>}</section>
+ <fieldset className="build-mod-editor" disabled={busy}>
+ {filtered.map(mod=><div className="mod-editor-row" key={mod.index}><div className="garage-category-picker"><span aria-hidden="true">{categoryIcons[mod.category]||'🔧'}</span><select aria-label="Category" value={mod.category} onChange={e=>update(mod.index,'category',e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></div><input value={mod.title} onChange={e=>update(mod.index,'title',e.target.value)} placeholder="Modification name"/><BrandField brand={mod.brand} onChange={b=>update(mod.index,'brand',b)}/><select aria-label="Modification status" className={`garage-status-${String(mod.status).toLowerCase()}`} value={mod.status} onChange={e=>update(mod.index,'status',e.target.value)}>{BUILD_STATUSES.map(status => <option key={status}>{status}</option>)}</select><input type="date" max={todayLocalISO()} value={mod.date||''} onChange={e=>update(mod.index,'date',e.target.value)}/><input value={mod.notes||''} onChange={e=>update(mod.index,'notes',e.target.value)} placeholder="Notes"/><button className="row-remove" onClick={()=>setRows(rows.filter((_,i)=>i!==mod.index))} aria-label="Remove modification">×</button>
+   <div className="build-mod-fields">
+     <label>Priority<select value={mod.priority ?? ''} onChange={e=>update(mod.index,'priority',e.target.value)}>
+       <option value="">Unset</option>
+       {BUILD_PRIORITIES.map(priority => <option key={priority}>{priority}</option>)}
+     </select></label>
+     <label>Estimated cost ($)<input inputMode="decimal" value={mod.estimatedCost ?? ''} onChange={e=>update(mod.index,'estimatedCost',e.target.value)} /></label>
+     <label>Actual cost ($)<input inputMode="decimal" value={mod.actualCost ?? ''} onChange={e=>update(mod.index,'actualCost',e.target.value)} /></label>
+   </div>
+ </div>)}
+ </fieldset>
+ {!filtered.length&&<p className="empty-state">No matching modifications.</p>}<div className="garage-actions"><button className="secondary-button" disabled={busy||!vehicle} onClick={addModification}>＋ Add row</button><button className="primary-button" disabled={busy||!vehicle} onClick={()=>persist({Modifications:rows},'Build log saved.')}>{busy?'Saving…':'Save build log'}</button></div>{message&&<p className="form-message" role="status">{message}</p>}</section>
  <section className="garage-panel"><div className="garage-panel-heading"><div><p className="eyebrow">Build history</p><h2>Archived builds / previous versions</h2></div><button className="secondary-button" disabled={busy||!vehicle} onClick={archive}>＋ Archive current build</button></div>
  {[...history].reverse().map((b,i)=><div className="garage-archive-item" key={`${b.archivedAt}-${i}`}><button className="history-row garage-archive-toggle" onClick={()=>setOpen(open===i?null:i)} aria-expanded={open===i}><strong>{b.label||`Version ${history.length-i}`}</strong><span>{b.archivedAt?dateStr(b.archivedAt.slice(0,10)):'Unknown date'}</span><span>{b.modifications?.length||0} modifications</span><span>{open===i?'⌃':'⌄'} View build</span></button>{open===i&&<div className="garage-archive-detail">{(b.modifications||[]).map((m,j)=><div className="garage-archive-mod" key={j}><b>{typeof m==='string'?m:m.title}</b><span>{m.category||'Custom'}</span><span>{m.brand||'—'}</span><span>{m.status||'Installed'}</span></div>)}<button className="secondary-button" disabled={busy} onClick={()=>restore(b)}>Restore this version</button></div>}</div>)}
  {!history.length&&<p className="empty-state">Archive a build to preserve a snapshot of its modifications.</p>}</section>
@@ -71,8 +116,8 @@ export function MaintenancePage(){
  const [draft,setDraft]=useState(null);const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');
  const services =
   draft?.id === v?.id
-    ? (draft?.services ?? initialServices(v))
-    : initialServices(v);
+    ? (draft?.services ?? getVehicleServices(v))
+    : getVehicleServices(v);
 
 const reminders =
   draft?.id === v?.id
@@ -83,7 +128,7 @@ const reminders =
  function update(i,k,value){edit(services.map((r,j)=>j===i?{...r,[k]:value}:r));}
  async function save(){const validation=maintenanceError(services,reminders);if(validation){setMessage(validation);return;}setBusy(true);try{await saveUserProfile(user.uid,payloadForActiveUpdate(profile,{Services:services,Reminders:reminders}));setDraft(null);setMessage('Maintenance history and intervals saved.');}catch(e){setMessage(`Could not save: ${e.message}`);}finally{setBusy(false);}}
  if(loading)return <div className="auth-page">Loading maintenance…</div>;
- return <Frame title="Maintenance & repairs" kicker="Vehicle health" subtitle="Track service history, repairs, and custom time or mileage reminders." selected="Maintenance">
+ return <Frame title="Maintenance & repairs" kicker="Vehicle health" subtitle="Track service history, repairs, and custom time or mileage reminders." selected="Maintenance" extra={<VehicleExportButton key={v?.id} vehicle={v} />}>
  {error&&<p className="form-message error-message">{error}</p>}{v?<VehicleCard vehicle={v}/>:<p>Add a vehicle in My Garage to begin.</p>}
  <div className="maintenance-summary"><div><small>HISTORY ENTRIES</small><strong>{services.length}</strong></div><div><small>CUSTOM REMINDERS</small><strong>{reminders.length}</strong></div><div><small>LAST SERVICE</small><strong>{pageDate(services)}</strong></div></div>
 
