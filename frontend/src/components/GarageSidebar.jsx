@@ -6,6 +6,9 @@ import useUserProfile from '../hooks/useUserProfile.js';
 import { auth, localDemoMode } from '../lib/firebase.js';
 import { activeIndex, getVehicles, payloadForVehicles, vehicleLabel } from '../lib/vehicleData.js';
 import { saveUserProfile } from '../lib/userProfile.js';
+import { getUserPhotoUrl, getVehiclePhotoUrl } from '../lib/profileImages.js';
+import UserAvatar from './UserAvatar.jsx';
+import UserProfileModal from './UserProfileModal.jsx';
 
 const paths = {
   grid: <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
@@ -17,7 +20,6 @@ const paths = {
   check: <path d="m5 12 4 4L19 6"/>,
 };
 function Icon({name,size=18}) {return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>}
-const oldCarImage = 'https://images.unsplash.com/photo-1486006920555-c77dcf18193c?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=85&w=1600';
 const entries=[
   ['/dashboard','grid','Overview'],
   ['/vehicle','car','My garage'],
@@ -27,6 +29,7 @@ const entries=[
 ];
 export default function GarageSidebar({selected=''}) {
   const [toast,setToast]=useState('');
+  const [profileModalOpen,setProfileModalOpen]=useState(false);
   const {user}=useAuth();
   const {profile}=useUserProfile();
   const navigate=useNavigate();
@@ -47,14 +50,15 @@ export default function GarageSidebar({selected=''}) {
     }
   }
   const displayName=profile?.name||user?.displayName||user?.email?.split('@')[0]||'Driver';
-  const initials=displayName.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]?.toUpperCase()).join('');
+  const userPhotoUrl=getUserPhotoUrl(profile,user);
+  const activeVehiclePhotoUrl=getVehiclePhotoUrl(active);
   return <><aside className="sidebar garage-sidebar-unified">
     <Link className="brand" to="/dashboard"><span className="brand-mark"><Icon name="bolt" size={17}/></span><span>GARAGE<span>IQ</span></span></Link>
     <nav><p className="eyebrow">Workspace</p>{entries.map(([url,glyph,name])=><Link className={`nav-item ${selected===name?'active':''}`} to={url} key={url}><Icon name={glyph}/><span>{name}</span></Link>)}</nav>
     <div className="garage-switcher">
       <p className="eyebrow">Active vehicle</p>
-      {active ? <div className="garage-vehicle-combo"><button className="garage-vehicle-combo-profile" onClick={()=>navigate('/vehicle')} title="View vehicle profile"><span className="mini-car"><img src={oldCarImage} alt="" /></span><span><strong>{active.Nickname||vehicleLabel(active)}</strong><small>Vehicle profile</small></span></button><select aria-label="Switch active vehicle" title="Switch active vehicle" value={index} onChange={handleVehicleChange}>{vehicles.map((vehicle, vehicleIndex)=><option key={vehicle.id||vehicleIndex} value={vehicleIndex}>{vehicle.Nickname||vehicleLabel(vehicle)}</option>)}</select></div>:<button className="garage-add-vehicle" onClick={()=>navigate('/vehicle')}>Add a vehicle</button>}
+      {active ? <div className="garage-vehicle-combo"><button className="garage-vehicle-combo-profile" onClick={()=>navigate('/vehicle')} title="View vehicle profile"><span className="mini-car"><img src={activeVehiclePhotoUrl} alt="" /></span><span><strong>{active.Nickname||vehicleLabel(active)}</strong><small>Vehicle profile</small></span></button><select aria-label="Switch active vehicle" title="Switch active vehicle" value={index} onChange={handleVehicleChange}>{vehicles.map((vehicle, vehicleIndex)=><option key={vehicle.id||vehicleIndex} value={vehicleIndex}>{vehicle.Nickname||vehicleLabel(vehicle)}</option>)}</select></div>:<button className="garage-add-vehicle" onClick={()=>navigate('/vehicle')}>Add a vehicle</button>}
     </div>
-    <div className="sidebar-footer"><div className="avatar">{initials}</div><div><strong>{displayName}</strong><span>{user?.email}</span></div><button onClick={async()=>{if(localDemoMode){notify('Local demo mode is active.');return;}await signOut(auth);navigate('/login');}} aria-label="Sign out">Sign out</button></div>
-  </aside>{toast&&<div className="toast" role="status"><Icon name="check" size={16}/>{toast}</div>}</>;
+    <div className="sidebar-footer"><button type="button" className="sidebar-profile-trigger" onClick={()=>setProfileModalOpen(true)} title="Edit driver profile & photo"><UserAvatar photoUrl={userPhotoUrl} displayName={displayName} /><div><strong>{displayName}</strong><span>{user?.email}</span></div></button><button onClick={async()=>{if(localDemoMode){notify('Local demo mode is active.');return;}await signOut(auth);navigate('/login');}} aria-label="Sign out">Sign out</button></div>
+  </aside><UserProfileModal open={profileModalOpen} onClose={()=>setProfileModalOpen(false)} user={user} profile={profile} displayName={displayName} currentPhotoUrl={userPhotoUrl} onSaved={notify} />{toast&&<div className="toast" role="status"><Icon name="check" size={16}/>{toast}</div>}</>;
 }
