@@ -80,7 +80,7 @@ test("vehicleData preserves photoUrl across emptyVehicle, getVehicles, and paylo
 });
 test("maximum image upload limit is 15 MB", () => {
   assert.equal(MAX_IMAGE_FILE_MB, 15);
-  assert.equal(MAX_IMAGE_FILE_BYTES, 15 * 1024 * 1024);
+  assert.equal(MAX_IMAGE_FILE_BYTES, 15_000_000);
 });
 
 test("accepts images below the original upload limit", () => {
@@ -163,6 +163,21 @@ test("rejects images with invalid file sizes", () => {
     () => validateImageFile(file),
     /Image file is empty or invalid/
   );
+});
+
+test("accepts supported image formats", () => {
+  for (const type of ["image/png", "image/jpeg", "image/webp", "image/gif"]) {
+    assert.equal(validateImageFile({ type, size: 1024 }), true);
+  }
+});
+
+test("rejects unsupported image formats", () => {
+  for (const type of ["image/svg+xml", "image/tiff", "image/heic"]) {
+    assert.throws(
+      () => validateImageFile({ type, size: 1024 }),
+      /Please choose a valid image file/
+    );
+  }
 });
 
 test("compressed image storage limit remains unchanged", () => {

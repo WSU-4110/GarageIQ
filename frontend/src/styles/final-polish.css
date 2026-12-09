@@ -466,3 +466,38 @@
     line-height: 1.4;
     margin: 2px 0;
 }
+
+
+@media (max-width: 650px) {
+    .vehicle-photo-controls,
+    .profile-avatar-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .vehicle-photo-controls .secondary-button,
+    .profile-avatar-actions .secondary-button {
+        width: 100%;
+        min-height: 44px;
+        white-space: normal;
+        box-sizing: border-box;
+    }
+
+    .profile-upload-hint {
+        flex-basis: auto;
+        text-align: center;
+    }
+
+    .profile-url-row {
+        flex-wrap: wrap;
+    }
+
+    .profile-url-row input {
+        min-width: 0;
+        width: 100%;
+    }
+}

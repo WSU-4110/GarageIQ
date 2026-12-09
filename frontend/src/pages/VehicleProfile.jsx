@@ -400,7 +400,7 @@ export default function VehicleProfile() {
               <input
                 ref={photoInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp,image/gif"
                 className="sr-only"
                 onChange={handlePhotoUpload}
               />

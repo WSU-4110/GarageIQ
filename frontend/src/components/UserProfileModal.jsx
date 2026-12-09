@@ -135,7 +135,7 @@ function UserProfileModalContent({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp,image/gif"
                 className="sr-only"
                 onChange={handleFileChange}
               />

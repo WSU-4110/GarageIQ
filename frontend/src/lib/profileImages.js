@@ -3,8 +3,14 @@ export const DEFAULT_VEHICLE_IMAGE =
 
 export const MAX_IMAGE_FILE_MB = 15;
 export const MAX_IMAGE_FILE_BYTES =
-  MAX_IMAGE_FILE_MB * 1024 * 1024;
+  MAX_IMAGE_FILE_MB * 1_000_000;
 export const MAX_STORED_DATA_URL_LENGTH = 350000;
+export const SUPPORTED_IMAGE_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+];
 
 export function getInitials(displayName) {
   const parts = String(displayName || "")
@@ -64,7 +70,7 @@ export function readImageDimensions(file) {
 }
 
 export function validateImageFile(file) {
-  if (!file || typeof file.type !== "string" || !file.type.startsWith("image/")) {
+  if (!file || !SUPPORTED_IMAGE_TYPES.includes(file.type)) {
     throw new Error("Please choose a valid image file (PNG, JPG, WebP, or GIF).");
   }
 
@@ -96,9 +102,11 @@ export async function compressImageFile(file, { maxSize = 640, quality = 0.82 } 
   }
   ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
 
-  let dataUrl = canvas.toDataURL("image/jpeg", quality);
-  if (dataUrl.length > MAX_STORED_DATA_URL_LENGTH) {
-    dataUrl = canvas.toDataURL("image/jpeg", 0.62);
+  let currentQuality = quality;
+  let dataUrl = canvas.toDataURL("image/jpeg", currentQuality);
+  while (dataUrl.length > MAX_STORED_DATA_URL_LENGTH && currentQuality > 0.62) {
+    currentQuality = Math.max(0.62, currentQuality - 0.05);
+    dataUrl = canvas.toDataURL("image/jpeg", currentQuality);
   }
   if (dataUrl.length > MAX_STORED_DATA_URL_LENGTH) {
     throw new Error("Image is still too large after compression. Try a smaller photo.");
