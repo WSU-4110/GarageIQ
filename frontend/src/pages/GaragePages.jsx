@@ -18,6 +18,7 @@ import MaintenanceOverview from '../components/MaintenanceOverview.jsx';
 import LinkedReminderEditor, { LinkedModReminders } from '../components/LinkedReminderEditor.jsx';
 import { getEffectiveMaintenancePlan } from '../lib/modMaintenanceIntervals.js';
 import { getVehiclePhotoUrl } from '../lib/profileImages.js';
+import '../styles/mod-log.css';
 
 const categories = ['Exhaust','Intake','Suspension','Wheels','Brakes','Tune','Interior','Custom'];
 const categoryIcons = { Exhaust:'♨', Intake:'≋', Suspension:'⚙', Wheels:'◉', Brakes:'◎', Tune:'⚡', Interior:'▣', Custom:'✦' };
@@ -40,21 +41,63 @@ function BrandField({brand,onChange}){
   return <div className="garage-brand-field"><select aria-label="Modification brand" value={custom?'Other':brand||''} onChange={e=>{if(e.target.value==='Other'){setCustom(true);onChange('');}else{setCustom(false);onChange(e.target.value);}}}><option value="">Brand</option>{brands.map(b=><option key={b}>{b}</option>)}</select>{(custom|| (!!brand&&!preset))&&<input aria-label="Custom brand" placeholder="Enter brand" value={brand||''} onChange={e=>onChange(e.target.value)}/>}</div>;
 }
 
+const modStatusHints = { Installed:'On the car', Planned:'Next on the list', Researching:'Still deciding' };
+const statusClass = status => `status-${String(status||'other').toLowerCase().replace(/[^a-z]+/g,'-')}`;
+
+function ModLogRow({mod,update,remove,autoFocus}){
+  const id=`mod-${mod.index}`;
+  return <div className="mod-log-row">
+    <span className="mod-log-icon" aria-hidden="true">{categoryIcons[mod.category]||'🔧'}</span>
+    <div className="mod-log-main">
+      <input className="mod-log-title" aria-label="Modification name" placeholder="Modification name" autoFocus={autoFocus} value={mod.title} onChange={e=>update(mod.index,'title',e.target.value)}/>
+      <div className="mod-log-fields">
+        <label className="mod-log-field" htmlFor={`${id}-category`}><span>Category</span>
+          <select id={`${id}-category`} aria-label="Category" value={mod.category} onChange={e=>update(mod.index,'category',e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select>
+        </label>
+        <div className="mod-log-field"><span>Brand</span><BrandField brand={mod.brand} onChange={b=>update(mod.index,'brand',b)}/></div>
+        {mod.status==='Installed'&&<label className="mod-log-field" htmlFor={`${id}-date`}><span>Installed on</span>
+          <input id={`${id}-date`} type="date" max={todayLocalISO()} value={mod.date||''} onChange={e=>update(mod.index,'date',e.target.value)}/>
+        </label>}
+        <label className="mod-log-field" htmlFor={`${id}-priority`}><span>Priority</span>
+          <select id={`${id}-priority`} value={mod.priority ?? ''} onChange={e=>update(mod.index,'priority',e.target.value)}>
+            <option value="">Unset</option>
+            {BUILD_PRIORITIES.map(priority=><option key={priority}>{priority}</option>)}
+          </select>
+        </label>
+        <label className="mod-log-field" htmlFor={`${id}-estimated`}><span>Estimated cost</span>
+          <span className="mod-log-price-input"><b aria-hidden="true">$</b><input id={`${id}-estimated`} inputMode="decimal" placeholder="0" value={mod.estimatedCost ?? ''} onChange={e=>update(mod.index,'estimatedCost',e.target.value)}/></span>
+        </label>
+        {mod.status==='Installed'&&<label className="mod-log-field" htmlFor={`${id}-actual`}><span>Actual cost</span>
+          <span className="mod-log-price-input"><b aria-hidden="true">$</b><input id={`${id}-actual`} inputMode="decimal" placeholder="0" value={mod.actualCost ?? ''} onChange={e=>update(mod.index,'actualCost',e.target.value)}/></span>
+        </label>}
+        <label className="mod-log-field mod-log-notes" htmlFor={`${id}-notes`}><span>Notes</span>
+          <input id={`${id}-notes`} placeholder="Part number, install notes…" value={mod.notes||''} onChange={e=>update(mod.index,'notes',e.target.value)}/>
+        </label>
+      </div>
+    </div>
+    <div className="mod-log-side">
+      <select aria-label="Status" className={`mod-log-status ${statusClass(mod.status)}`} value={mod.status} onChange={e=>update(mod.index,'status',e.target.value)}>
+        {BUILD_STATUSES.map(s=><option key={s}>{s}</option>)}
+      </select>
+      <button type="button" className="mod-log-remove" onClick={()=>remove(mod.index)} aria-label={`Remove ${mod.title||'modification'}`} title="Remove">×</button>
+    </div>
+  </div>;
+}
+
 export function ModificationsPage(){
  const {user}=useAuth();const {profile,loading,error}=useUserProfile();
  useEffect(()=>{if(!loading&&window.location.hash==='#advisor')document.getElementById('advisor')?.scrollIntoView({behavior:'smooth',block:'start'});},[loading]);
- const vehicle=getActiveVehicle(profile);const [draft,setDraft]=useState(null);const [query,setQuery]=useState('');const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [open,setOpen]=useState(null);
+ const vehicle=getActiveVehicle(profile);const [draft,setDraft]=useState(null);const [query,setQuery]=useState('');const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [open,setOpen]=useState(null);const [statusFilter,setStatusFilter]=useState('All');const [addedIndex,setAddedIndex]=useState(null);
 const rows = draft?.id === vehicle?.id ? (draft?.rows ?? initialMods(vehicle)) : initialMods(vehicle); const history=vehicle?.BuildHistory||[];
- const [statusFilter, setStatusFilter] = useState('');
- const filtered = rows.map((mod, index) => ({ ...mod, index })).filter(mod =>
-   (!statusFilter || mod.status === statusFilter) &&
-   `${mod.category} ${mod.title} ${mod.brand} ${mod.notes}`.toLowerCase().includes(query.trim().toLowerCase()));
- function addModification() {
-   setRows([...rows, normalizeModification({ status: statusFilter || 'Installed' })]);
-   setQuery('');
- }
+ const unsaved=draft?.id===vehicle?.id&&Array.isArray(draft?.rows);
+ const indexed=rows.map((r,i)=>({...r,index:i}));
+ const statusCounts=indexed.reduce((counts,r)=>({...counts,[r.status]:(counts[r.status]||0)+1}),{});
+ const filtered=indexed.filter(r=>(statusFilter==='All'||r.status===statusFilter)&&`${r.category} ${r.title} ${r.brand} ${r.notes}`.toLowerCase().includes(query.trim().toLowerCase()));
+ const groups=BUILD_STATUSES.map(status=>({status,mods:filtered.filter(r=>r.status===status)})).filter(g=>g.mods.length);
  function setRows(r){setDraft({id:vehicle?.id,rows:r});setMessage('');}
  function update(i,k,v){setRows(rows.map((r,j)=>i===j?{...r,[k]:v}:r));}
+ function removeRow(i){setRows(rows.filter((_,j)=>j!==i));setAddedIndex(null);}
+ function addRow(){setQuery('');setAddedIndex(rows.length);setRows([...rows,normalizeModification({status:statusFilter==='All'?'Installed':statusFilter})]);}
  async function persist(patch, success) {
    const validation = validateBuildModifications(patch.Modifications);
    if (validation) { setMessage(validation); return; }
@@ -83,27 +126,18 @@ const rows = draft?.id === vehicle?.id ? (draft?.rows ?? initialMods(vehicle)) :
  return <Frame title="Build log & modifications" kicker="Primary build" subtitle="Organize modifications, track installation details, and review your previous builds." selected="Modifications" extra={<VehicleExportButton key={vehicle?.id} vehicle={vehicle} />}>
  {error&&<p className="form-message error-message">{error}</p>}{vehicle?<VehicleCard vehicle={vehicle}/>:<p>Add a vehicle in My Garage to begin.</p>}
  {vehicle && <BuildPlanner modifications={rows} />}
- <section className="garage-panel"><div className="garage-panel-heading"><div><p className="eyebrow">Modification log</p><h2>Your modifications</h2></div><div className="build-filters">
-   <input className="garage-search" aria-label="Search modifications" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search modifications…"/>
-   <select className="garage-search" aria-label="Filter by status" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
-     <option value="">All statuses</option>
-     {BUILD_STATUSES.map(status => <option key={status}>{status}</option>)}
-   </select>
- </div></div>
- <div className="mod-editor-head"><span>Category</span><span>Modification name</span><span>Brand</span><span>Status</span><span>Date installed</span><span>Notes</span><span/></div>
- <fieldset className="build-mod-editor" disabled={busy}>
- {filtered.map(mod=><div className="mod-editor-row" key={mod.index}><div className="garage-category-picker"><span aria-hidden="true">{categoryIcons[mod.category]||'🔧'}</span><select aria-label="Category" value={mod.category} onChange={e=>update(mod.index,'category',e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></div><input value={mod.title} onChange={e=>update(mod.index,'title',e.target.value)} placeholder="Modification name"/><BrandField brand={mod.brand} onChange={b=>update(mod.index,'brand',b)}/><select aria-label="Modification status" className={`garage-status-${String(mod.status).toLowerCase()}`} value={mod.status} onChange={e=>update(mod.index,'status',e.target.value)}>{BUILD_STATUSES.map(status => <option key={status}>{status}</option>)}</select><input type="date" max={todayLocalISO()} value={mod.date||''} onChange={e=>update(mod.index,'date',e.target.value)}/><input value={mod.notes||''} onChange={e=>update(mod.index,'notes',e.target.value)} placeholder="Notes"/><button className="row-remove" onClick={()=>setRows(rows.filter((_,i)=>i!==mod.index))} aria-label="Remove modification">×</button>
-   <div className="build-mod-fields">
-     <label>Priority<select value={mod.priority ?? ''} onChange={e=>update(mod.index,'priority',e.target.value)}>
-       <option value="">Unset</option>
-       {BUILD_PRIORITIES.map(priority => <option key={priority}>{priority}</option>)}
-     </select></label>
-     <label>Estimated cost ($)<input inputMode="decimal" value={mod.estimatedCost ?? ''} onChange={e=>update(mod.index,'estimatedCost',e.target.value)} /></label>
-     <label>Actual cost ($)<input inputMode="decimal" value={mod.actualCost ?? ''} onChange={e=>update(mod.index,'actualCost',e.target.value)} /></label>
-   </div>
+ <section className="garage-panel mod-log"><div className="garage-panel-heading"><div><p className="eyebrow">Modification log</p><h2>Your modifications</h2></div><input className="garage-search" type="search" aria-label="Search modifications" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search modifications…"/></div>
+ <div className="mod-log-tabs" role="group" aria-label="Filter by status">
+  {['All',...BUILD_STATUSES].map(s=><button type="button" key={s} className={`mod-log-tab ${s==='All'?'':statusClass(s)}${statusFilter===s?' active':''}`} aria-pressed={statusFilter===s} onClick={()=>setStatusFilter(s)}>{s}<span>{s==='All'?rows.length:statusCounts[s]||0}</span></button>)}
+ </div>
+ <fieldset className="mod-log-editor" disabled={busy}>
+ {groups.map(group=><div className="mod-log-group" key={group.status}>
+  <h3 className="mod-log-group-title"><span className={`mod-log-dot ${statusClass(group.status)}`} aria-hidden="true"/>{group.status}<small>{group.mods.length} · {modStatusHints[group.status]}</small></h3>
+  <div className="mod-log-list">{group.mods.map(mod=><ModLogRow key={mod.index} mod={mod} update={update} remove={removeRow} autoFocus={mod.index===addedIndex}/>)}</div>
  </div>)}
  </fieldset>
- {!filtered.length&&<p className="empty-state">No matching modifications.</p>}<div className="garage-actions"><button className="secondary-button" disabled={busy||!vehicle} onClick={addModification}>＋ Add row</button><button className="primary-button" disabled={busy||!vehicle} onClick={()=>persist({Modifications:rows},'Build log saved.')}>{busy?'Saving…':'Save build log'}</button></div>{message&&<p className="form-message" role="status">{message}</p>}</section>
+ {!filtered.length&&<div className="mod-log-empty">{rows.length?<><strong>No matching modifications</strong><span>Try a different search or status filter.</span></>:<><strong>No modifications yet</strong><span>Add your first part to start your build log.</span></>}</div>}
+ <div className="garage-actions mod-log-actions"><button className="secondary-button" disabled={busy||!vehicle} onClick={addRow}>＋ Add modification</button>{unsaved&&<span className="mod-log-unsaved" role="status">Unsaved changes</span>}<button className="primary-button" disabled={busy||!vehicle} onClick={()=>persist({Modifications:rows},'Build log saved.')}>{busy?'Saving…':'Save build log'}</button></div>{message&&<p className="form-message" role="status">{message}</p>}</section>
  <section className="garage-panel"><div className="garage-panel-heading"><div><p className="eyebrow">Build history</p><h2>Archived builds / previous versions</h2></div><button className="secondary-button" disabled={busy||!vehicle} onClick={archive}>＋ Archive current build</button></div>
  {[...history].reverse().map((b,i)=><div className="garage-archive-item" key={`${b.archivedAt}-${i}`}><button className="history-row garage-archive-toggle" onClick={()=>setOpen(open===i?null:i)} aria-expanded={open===i}><strong>{b.label||`Version ${history.length-i}`}</strong><span>{b.archivedAt?dateStr(b.archivedAt.slice(0,10)):'Unknown date'}</span><span>{b.modifications?.length||0} modifications</span><span>{open===i?'⌃':'⌄'} View build</span></button>{open===i&&<div className="garage-archive-detail">{(b.modifications||[]).map((m,j)=><div className="garage-archive-mod" key={j}><b>{typeof m==='string'?m:m.title}</b><span>{m.category||'Custom'}</span><span>{m.brand||'—'}</span><span>{m.status||'Installed'}</span></div>)}<button className="secondary-button" disabled={busy} onClick={()=>restore(b)}>Restore this version</button></div>}</div>)}
  {!history.length&&<p className="empty-state">Archive a build to preserve a snapshot of its modifications.</p>}</section>

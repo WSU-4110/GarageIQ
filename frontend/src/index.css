@@ -113,6 +113,7 @@ main { width: calc(100% - 246px); margin-left: 246px; }
 .planned-top span { color: #d9572c; font-weight: 700; letter-spacing: .1em; }
 .planned-card h4 { margin: 13px 0 4px; font-size: 12px; }
 .planned-card p { margin: 0; color: #818386; font-size: 9px; }
+.planner-total { margin: 4px 14px 0; color: #6b6d6d; font-size: 10px; font-weight: 600; }
 .tags { margin-top: 14px; display: flex; gap: 6px; }
 .tags span { padding: 4px 7px; color: #686a6c; background: #deded8; border-radius: 3px; font-size: 8px; font-weight: 600; }
 .compact { display: flex; align-items: center; justify-content: space-between; background: transparent; border: 1px solid #e0e0da; }
