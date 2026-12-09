@@ -14,6 +14,7 @@ router = APIRouter(prefix="/shops", tags=["shops"])
 class Shop(BaseModel):
     id: str
     name: str
+    distance_miles: float
     address: str
     rating: float | None = None
     phone: str | None = None
@@ -31,6 +32,7 @@ def search_shops(
     location: str = Query(min_length=2, max_length=100),
     service: Literal["performance", "tuning", "exhaust", "suspension", "brakes", "general"] = "performance",
     make: str = Query(default="", max_length=40),
+    radius_miles: int = Query(default=50, ge=1, le=200),
     uid: str = Depends(get_uid),
 ):
     del uid  # Authentication is enforced by get_uid when enabled in settings.
@@ -38,7 +40,7 @@ def search_shops(
         raise HTTPException(status_code=422, detail="Invalid location or specialization")
     finder = ShopFinderService(get_settings().google_places_api_key)
     try:
-        return ShopSearchResponse(shops=finder.search(location, service, make))
+        return ShopSearchResponse(shops=finder.search(location, service, make, radius_miles))
     except ValueError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except RuntimeError as exc:

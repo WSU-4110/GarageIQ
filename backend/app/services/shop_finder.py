@@ -1,12 +1,13 @@
 """Google Places Text Search adapter. Never expose provider credentials to the browser."""
 from dataclasses import dataclass
+from math import asin, cos, radians, sin, sqrt
 from urllib.parse import quote
 
 import httpx
 
 PLACES_URL = "https://places.googleapis.com/v1/places:searchText"
 FIELD_MASK = (
-    "places.id,places.displayName,places.formattedAddress,"
+    "places.location,places.id,places.displayName,places.formattedAddress,"
     "places.googleMapsUri,places.websiteUri,places.nationalPhoneNumber,places.rating"
 )
 
@@ -20,11 +21,18 @@ SERVICE_TERMS = {
 }
 
 
+def distance_miles(center: dict, point: dict) -> float:
+    lat1, lat2 = radians(center["latitude"]), radians(point["latitude"])
+    delta_lon = radians(point["longitude"] - center["longitude"])
+    haversine = sin((lat2 - lat1) / 2) ** 2 + cos(lat1) * cos(lat2) * sin(delta_lon / 2) ** 2
+    return 2 * 3958.76 * asin(sqrt(min(1.0, haversine)))
+
+
 @dataclass
 class ShopFinderService:
     api_key: str
 
-    def search(self, location: str, service: str, make: str = "") -> list[dict]:
+    def search(self, location: str, service: str, make: str = "", radius_miles: int = 50) -> list[dict]:
         """Return the provider's listings, not fabricated or locally hardcoded shops."""
         if not self.api_key:
             raise ValueError("Shop search is not configured. Set GARAGEIQ_GOOGLE_PLACES_API_KEY.")
@@ -33,6 +41,16 @@ class ShopFinderService:
         query = f"{term}{specialization} near {location.strip()}, USA"
         try:
             with httpx.Client(timeout=12.0) as client:
+                origin = client.post(
+                    PLACES_URL,
+                    headers={"X-Goog-Api-Key": self.api_key, "X-Goog-FieldMask": "places.location"},
+                    json={"textQuery": f"{location.strip()}, USA", "pageSize": 1, "regionCode": "US"},
+                )
+                origin.raise_for_status()
+                matches = origin.json().get("places", [])
+                if not matches or not matches[0].get("location"):
+                    return []
+                center = matches[0]["location"]
                 response = client.post(
                     PLACES_URL,
                     headers={
@@ -49,6 +67,12 @@ class ShopFinderService:
 
         shops = []
         for place in payload.get("places", []):
+            point = place.get("location")
+            if not point:
+                continue
+            miles = distance_miles(center, point)
+            if miles > radius_miles:
+                continue
             place_id = place.get("id", "")
             name = place.get("displayName", {}).get("text", "")
             address = place.get("formattedAddress", "")
@@ -61,6 +85,7 @@ class ShopFinderService:
             )
             shops.append({
                 "id": place_id,
+                "distance_miles": miles,
                 "name": name,
                 "address": address,
                 "rating": place.get("rating"),
@@ -69,4 +94,4 @@ class ShopFinderService:
                 "maps_url": place.get("googleMapsUri"),
                 "directions_url": directions,
             })
-        return shops
+        return sorted(shops, key=lambda shop: shop["distance_miles"])

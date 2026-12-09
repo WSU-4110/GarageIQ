@@ -6,10 +6,11 @@ export class ShopSearchClient {
     this.fetchImpl = fetchImpl;
   }
 
-  async search(user, { location, service = 'performance', make = '' }) {
+  async search(user, { location, service = 'performance', make = '', radiusMiles }) {
     const place = String(location || '').trim();
     if (place.length < 2 || place.length > 100) throw new Error('Enter a ZIP code or city.');
     const query = new URLSearchParams({ location: place, service, make: String(make).trim() });
+    if (radiusMiles != null) query.set('radius_miles', String(radiusMiles));
     const headers = {};
     if (user?.getIdToken) headers.Authorization = `Bearer ${await user.getIdToken()}`;
     const response = await this.fetchImpl(`${this.baseUrl}/shops?${query}`, { headers });

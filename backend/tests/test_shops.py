@@ -18,15 +18,33 @@ def test_provider_query_and_google_maps_directions(monkeypatch):
         def __exit__(self, *args):
             return False
         def post(self, url, **kwargs):
+            if kwargs["headers"]["X-Goog-FieldMask"] == "places.location":
+                assert kwargs["json"]["textQuery"] == "48212, USA"
+                return httpx.Response(200, request=httpx.Request('POST', url), json={
+                    "places": [{"location": {"latitude": 42.4, "longitude": -83.1}}]
+                })
             seen.update(url=url, **kwargs)
             return httpx.Response(200, request=httpx.Request('POST', url), json={"places": [
+                {"id": "far", "displayName": {"text": "Far shop"}, "formattedAddress": "Far",
+                 "location": {"latitude": 45.2, "longitude": -83.1}},
+                {"id": "outside", "displayName": {"text": "Outside shop"}, "formattedAddress": "Outside",
+                 "location": {"latitude": 45.4, "longitude": -83.1}},
                 {"id": "place-123", "displayName": {"text": "Example Tuning"},
                  "formattedAddress": "123 Main St, Detroit, MI", "rating": 4.5,
+                 "location": {"latitude": 42.41, "longitude": -83.1},
                  "googleMapsUri": "https://maps.google.com/?q=test"},
+                {"id": "outer", "displayName": {"text": "Outer shop"}, "formattedAddress": "Outer",
+                 "location": {"latitude": 42.6, "longitude": -83.1}},
+                {"id": "unknown", "displayName": {"text": "Unknown shop"}, "formattedAddress": "Unknown"},
             ]})
 
     monkeypatch.setattr('app.services.shop_finder.httpx.Client', StubClient)
-    shops = ShopFinderService('test-key').search('48212', 'tuning', 'Subaru')
+    finder = ShopFinderService('test-key')
+    shops = finder.search('48212', 'tuning', 'Subaru', radius_miles=10)
+    assert len(finder.search('48212', 'tuning', 'Subaru')) == 2
+    wide = finder.search('48212', 'tuning', 'Subaru', radius_miles=200)
+    assert [shop['id'] for shop in wide] == ['place-123', 'outer', 'far']
+    assert 190 < wide[-1]['distance_miles'] < 200
     assert len(shops) == 1
     assert 'Subaru' in seen['json']['textQuery']
     assert '48212' in seen['json']['textQuery']

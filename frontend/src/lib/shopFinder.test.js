@@ -8,10 +8,11 @@ test('ShopSearchClient sends ZIP/city, service, make, and optional auth token', 
     request = { url, options };
     return { ok: true, json: async () => ({ shops: [{ id: '1', name: 'Example' }] }) };
   });
-  const shops = await client.search({ getIdToken: async () => 'test-token' }, { location: '48212', service: 'tuning', make: 'Subaru' });
+  const shops = await client.search({ getIdToken: async () => 'test-token' }, { location: '48212', service: 'tuning', make: 'Subaru', radiusMiles: 12 });
   assert.equal(shops.length, 1);
   assert.equal(request.options.headers.Authorization, 'Bearer test-token');
   const url = new URL(request.url, 'http://localhost');
+  assert.equal(url.searchParams.get('radius_miles'), '12');
   assert.equal(url.pathname, '/api/shops');
   assert.equal(url.searchParams.get('location'), '48212');
   assert.equal(url.searchParams.get('service'), 'tuning');
