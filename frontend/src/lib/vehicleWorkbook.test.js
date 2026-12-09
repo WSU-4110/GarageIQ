@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import ExcelJS from 'exceljs';
+import readExcelFile from 'read-excel-file/universal';
 import { createVehicleWorkbook } from './vehicleWorkbook.js';
 import { getActiveVehicle } from './vehicleData.js';
 
@@ -19,23 +19,21 @@ test('Excel export round-trips the active vehicle with typed costs and FR13 inte
       OneTimeMaintenanceChecks: [{ name: 'Inspect tires', dueMileage: '10000' }],
     },
   ] });
-  const bytes = await createVehicleWorkbook(vehicle, '2026-12-09').xlsx.writeBuffer();
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(bytes);
+  const file = await createVehicleWorkbook(vehicle, '2026-12-09');
+  const sheets = await readExcelFile(file);
 
-  assert.deepEqual(workbook.worksheets.map(sheet => sheet.name),
+  assert.deepEqual(sheets.map(sheet => sheet.sheet),
     ['Modifications', 'Service History', 'Maintenance Reminders', 'One-Time Inspections']);
-  const mods = workbook.getWorksheet('Modifications');
-  assert.equal(mods.rowCount, 3);
-  assert.equal(mods.getCell('A2').value, 'Coilovers');
-  assert.equal(mods.getCell('F2').value, null);
-  assert.equal(mods.getCell('G2').value, 799.99);
-  assert.equal(mods.getCell('I2').value, '=1+1');
-  assert.equal(mods.getCell('F3').value, 0);
-  assert.equal(workbook.getWorksheet('Service History').getCell('D2').value, 9500);
-  const reminders = workbook.getWorksheet('Maintenance Reminders');
-  assert.equal(reminders.getCell('B2').value, 5000);
-  assert.equal(reminders.getCell('D2').value, 2000);
-  assert.equal(reminders.getCell('E2').value, 12);
-  assert.equal(workbook.getWorksheet('One-Time Inspections').getCell('D2').value, 'due');
+  const [mods, services, reminders, inspections] = sheets.map(sheet => sheet.data);
+  assert.equal(mods.length, 3);
+  assert.equal(mods[1][0], 'Coilovers');
+  assert.equal(mods[1][5], null);
+  assert.equal(mods[1][6], 799.99);
+  assert.equal(mods[1][8], '=1+1');
+  assert.equal(mods[2][5], 0);
+  assert.equal(services[1][3], 9500);
+  assert.equal(reminders[1][1], 5000);
+  assert.equal(reminders[1][3], 2000);
+  assert.equal(reminders[1][4], 12);
+  assert.equal(inspections[1][3], 'due');
 });
