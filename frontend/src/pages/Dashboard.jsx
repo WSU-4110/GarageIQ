@@ -10,7 +10,13 @@ import { saveUserProfile } from "../lib/userProfile.js";
 import { calculateReminder } from "../lib/maintenanceRules.js";
 import { getCheckWorkflow, getVisibleReminders } from "../lib/maintenanceWorkflow.js";
 import { getUserPhotoUrl, getVehiclePhotoUrl } from "../lib/profileImages.js";
-import { formatPrice, totalPrice } from "../lib/modPrice.js";
+import { normalizeModifications, parseCost } from "../lib/buildPlanner.js";
+
+const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2, minimumFractionDigits: 0 });
+const formatCost = (value) => {
+  const cost = parseCost(value);
+  return cost === null ? "" : currency.format(cost);
+};
 import UserAvatar from "../components/UserAvatar.jsx";
 import UserProfileModal from "../components/UserProfileModal.jsx";
 
@@ -104,27 +110,25 @@ export default function Dashboard() {
         title: modification?.title || modification?.name || "Modification",
         category: modification?.category || "Modification",
         date: modification?.date || "",
-        price: formatPrice(modification?.price) || "—",
+        price: formatCost(modification?.status === "Installed"
+          ? modification?.actualCost ?? modification?.estimatedCost
+          : modification?.estimatedCost) || "—",
         status: modification?.status || "Saved",
         index,
       };
     });
   const recentModifications = modifications.slice(0, 3);
   const plannerStatusOrder = { Planned: 0, Researching: 1 };
-  const plannedModifications = (Array.isArray(activeVehicle?.Modifications) ? activeVehicle.Modifications : [])
-    .map((modification, index) => ({
-      title: (modification?.title || modification?.name || "").trim(),
-      brand: (modification?.brand || "").trim(),
-      category: modification?.category || "Modification",
-      notes: (modification?.notes || "").trim(),
-      price: modification?.price,
-      status: modification?.status,
-      index,
-    }))
+  const plannerPriorityOrder = { High: 0, Medium: 1, Low: 2 };
+  const plannedModifications = normalizeModifications(activeVehicle?.Modifications)
+    .map((modification, index) => ({ ...modification, index }))
     .filter((mod) => mod.title && Object.hasOwn(plannerStatusOrder, mod.status))
-    .sort((a, b) => plannerStatusOrder[a.status] - plannerStatusOrder[b.status] || a.index - b.index);
+    .sort((a, b) => plannerStatusOrder[a.status] - plannerStatusOrder[b.status]
+      || (plannerPriorityOrder[a.priority] ?? 3) - (plannerPriorityOrder[b.priority] ?? 3)
+      || a.index - b.index);
   const [nextPlanned, ...laterPlanned] = plannedModifications;
-  const plannedTotal = totalPrice(plannedModifications);
+  const plannedCosts = plannedModifications.map((mod) => parseCost(mod.estimatedCost)).filter((cost) => cost !== null);
+  const plannedTotal = plannedCosts.length ? plannedCosts.reduce((sum, cost) => sum + cost, 0) : null;
   const userPhotoUrl = getUserPhotoUrl(profile, user);
   const activeVehiclePhotoUrl = getVehiclePhotoUrl(activeVehicle);
 
@@ -306,18 +310,18 @@ export default function Dashboard() {
               </div>
               {nextPlanned ? <>
                 <div className="planned-card">
-                  <div className="planned-top"><span>{nextPlanned.status.toUpperCase()}</span><strong>{formatPrice(nextPlanned.price) ? `${formatPrice(nextPlanned.price)} est.` : "No price yet"}</strong></div>
+                  <div className="planned-top"><span>{nextPlanned.status.toUpperCase()}</span><strong>{formatCost(nextPlanned.estimatedCost) ? `${formatCost(nextPlanned.estimatedCost)} est.` : "No estimate yet"}</strong></div>
                   <h4>{nextPlanned.title}</h4>
                   {(nextPlanned.brand || nextPlanned.notes) && <p>{[nextPlanned.brand, nextPlanned.notes].filter(Boolean).join(" · ")}</p>}
-                  <div className="tags"><span>{nextPlanned.category}</span></div>
+                  <div className="tags"><span>{nextPlanned.category}</span>{nextPlanned.priority && <span>{nextPlanned.priority} priority</span>}</div>
                 </div>
                 {laterPlanned.slice(0, 2).map((mod) => (
                   <div className="planned-card compact" key={`${mod.title}-${mod.index}`}>
-                    <div><span className="small-icon"><Icon name="clock" size={16} /></span><div><h4>{mod.title}</h4><p>{mod.category} · {mod.status}</p></div></div>
-                    {(formatPrice(mod.price) || mod.brand) && <strong>{formatPrice(mod.price) || mod.brand}</strong>}
+                    <div><span className="small-icon"><Icon name="clock" size={16} /></span><div><h4>{mod.title}</h4><p>{[mod.category, mod.status, mod.priority && `${mod.priority} priority`].filter(Boolean).join(" · ")}</p></div></div>
+                    {(formatCost(mod.estimatedCost) || mod.brand) && <strong>{formatCost(mod.estimatedCost) || mod.brand}</strong>}
                   </div>
                 ))}
-                <p className="planner-total">{plannedModifications.length} {plannedModifications.length === 1 ? "mod" : "mods"} in your plan{plannedTotal != null ? ` · ${formatPrice(plannedTotal)} estimated` : ""}</p>
+                <p className="planner-total">{plannedModifications.length} {plannedModifications.length === 1 ? "mod" : "mods"} in your plan{plannedTotal != null ? ` · ${currency.format(plannedTotal)} estimated` : ""}</p>
               </> : <p className="empty-state">No planned modifications yet. Set a modification to Planned or Researching to add it to your build plan.</p>}
             </div>
 

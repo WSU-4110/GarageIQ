@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { compressImageFile, isValidImageUrl } from "../lib/profileImages.js";
+import {
+  compressImageFile,
+  isValidImageUrl,
+  MAX_IMAGE_FILE_MB,
+} from "../lib/profileImages.js";
 import { saveUserProfile } from "../lib/userProfile.js";
 import UserAvatar from "./UserAvatar.jsx";
 
@@ -131,7 +135,7 @@ function UserProfileModalContent({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp,image/gif"
                 className="sr-only"
                 onChange={handleFileChange}
               />
@@ -140,9 +144,13 @@ function UserProfileModalContent({
                 className="secondary-button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={saving}
+                title={`Maximum file size: ${MAX_IMAGE_FILE_MB} MB`}
               >
                 Upload photo
               </button>
+              <small className="profile-upload-hint">
+                Max file size: {MAX_IMAGE_FILE_MB} MB
+              </small>
               <button
                 type="button"
                 className="secondary-button"
