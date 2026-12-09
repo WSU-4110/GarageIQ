@@ -4,7 +4,7 @@ import useAuth from '../hooks/useAuth.js';
 import useUserProfile from '../hooks/useUserProfile.js';
 import { saveUserProfile } from '../lib/userProfile.js';
 import {
-  BUILD_PRIORITIES, BUILD_STATUSES, normalizeModification, parseCost, validateBuildCosts,
+  BUILD_PRIORITIES, BUILD_STATUSES, normalizeModification, normalizeModifications, parseCost, validateBuildModifications,
 } from '../lib/buildPlanner.js';
 import BuildPlanner from '../components/BuildPlanner.jsx';
 import VehicleExportButton from '../components/VehicleExportButton.jsx';
@@ -23,7 +23,7 @@ const categories = ['Exhaust','Intake','Suspension','Wheels','Brakes','Tune','In
 const categoryIcons = { Exhaust:'♨', Intake:'≋', Suspension:'⚙', Wheels:'◉', Brakes:'◎', Tune:'⚡', Interior:'▣', Custom:'✦' };
 const brands = ['OEM','AEM','Akrapovič','APR','BBS','Bilstein','Borla','Cobb','Cusco','Eventuri','Garrett','HKS','Invidia','KW','Mishimoto','Perrin','RaceChip','STI','Tein','Tomei','Whiteline','Other'];
 const defaultService = () => ({name:'',type:'Maintenance',date:'',mileage:'',notes:''});
-const initialMods = vehicle => (vehicle?.Modifications ?? []).map(normalizeModification);
+const initialMods = vehicle => normalizeModifications(vehicle?.Modifications);
 const dateStr = d => d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}) : 'Not recorded';
 function pageDate(services) {const dates=services.map(s=>s.date).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d));return dates.length?dateStr(dates.sort().at(-1)):'Not recorded';}
 function Frame({title,kicker,subtitle,selected,children,extra}){
@@ -56,9 +56,9 @@ const rows = draft?.id === vehicle?.id ? (draft?.rows ?? initialMods(vehicle)) :
  function setRows(r){setDraft({id:vehicle?.id,rows:r});setMessage('');}
  function update(i,k,v){setRows(rows.map((r,j)=>i===j?{...r,[k]:v}:r));}
  async function persist(patch, success) {
-   const modifications = patch.Modifications.map(normalizeModification);
-   const validation = validateBuildCosts(modifications);
+   const validation = validateBuildModifications(patch.Modifications);
    if (validation) { setMessage(validation); return; }
+   const modifications = normalizeModifications(patch.Modifications);
    if (modifications.some(mod => isFutureDate(mod.date))) {
      setMessage('Modification installation dates cannot be in the future.');
      return;
@@ -71,8 +71,8 @@ const rows = draft?.id === vehicle?.id ? (draft?.rows ?? initialMods(vehicle)) :
      await saveUserProfile(user.uid, payloadForActiveUpdate(profile, { ...patch, Modifications: saved }));
      setDraft(null);
      setMessage(success);
-   } catch (error) {
-     setMessage(`Could not save: ${error.message}`);
+   } catch {
+     setMessage('Could not save your build log. Please try again.');
    } finally {
      setBusy(false);
    }

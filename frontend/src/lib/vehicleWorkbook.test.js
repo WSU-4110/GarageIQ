@@ -12,8 +12,13 @@ test('Excel export round-trips the active vehicle with typed costs and FR13 inte
       Modifications: [
         { title: 'Coilovers', category: 'Suspension', status: 'Installed', actualCost: 799.99, notes: '=1+1' },
         { title: 'Intake', status: 'Planned', estimatedCost: 0 },
+        { title: 123 },
       ],
-      Services: [{ name: 'Alignment', mileage: '9500' }],
+      Services: [
+        { name: 'Alignment', mileage: '9500' },
+        { name: 'Legacy repair', mileage: '1e3', notes: 'Check mileage' },
+        { name: 'Legacy inspection', mileage: -10, notes: 'Check mileage' },
+      ],
       Reminders: [{ name: 'Alignment', mileage: '5000', months: '12' }],
       ModMaintenanceIntervals: [{ checkId: 'alignment', mode: 'existing', name: 'Alignment', mileage: '2000' }],
       OneTimeMaintenanceChecks: [{ name: 'Inspect tires', dueMileage: '10000' }],
@@ -32,6 +37,8 @@ test('Excel export round-trips the active vehicle with typed costs and FR13 inte
   assert.equal(mods[1][8], '=1+1');
   assert.equal(mods[2][5], 0);
   assert.equal(services[1][3], 9500);
+  assert.equal(services[2][3], null);
+  assert.equal(services[3][3], null);
   assert.equal(reminders[1][1], 5000);
   assert.equal(reminders[1][3], 2000);
   assert.equal(reminders[1][4], 12);

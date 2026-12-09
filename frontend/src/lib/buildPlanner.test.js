@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getBuildSummary, parseCost, validateBuildCosts } from './buildPlanner.js';
+import { getBuildSummary, normalizeModification, parseCost, validateBuildModifications } from './buildPlanner.js';
 
 test('planner uses actual spend for installed mods and estimates for the wishlist', () => {
   const { groups, progress } = getBuildSummary([
@@ -21,6 +21,17 @@ test('planner distinguishes missing and zero costs and rejects invalid amounts',
     assert.equal(parseCost(amount), null);
   }
   assert.equal(parseCost(0), 0);
-  assert.equal(validateBuildCosts([{ title: 'Coilovers', actualCost: '' }]), '');
-  assert.match(validateBuildCosts([{ title: 'Coilovers', actualCost: '-10' }]), /actual cost.*Coilovers/);
+  assert.equal(validateBuildModifications([{ title: 'Coilovers', actualCost: '' }]), '');
+  assert.match(validateBuildModifications([{ title: 'Coilovers', actualCost: '-10' }]), /actual cost.*Coilovers/);
+});
+
+test('planner handles malformed input and requires a name before saving', () => {
+  assert.equal(getBuildSummary({ title: 'Not a list' }).progress, 0);
+  assert.match(validateBuildModifications(null), /list of modifications/);
+  for (const title of ['', '   ', 123]) {
+    assert.match(validateBuildModifications([{ title }]), /modification name for row 1/);
+  }
+  assert.equal(normalizeModification({ title: 123, name: ' Legacy intake ' }).title, 'Legacy intake');
+  assert.equal(normalizeModification({ title: 'Intake', status: 'unknown' }).status, 'Researching');
+  assert.equal(normalizeModification('Legacy exhaust').status, 'Installed');
 });

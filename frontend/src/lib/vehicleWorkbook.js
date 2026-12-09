@@ -1,5 +1,5 @@
 import writeExcelFile from 'write-excel-file/universal';
-import { normalizeModification, parseCost } from './buildPlanner.js';
+import { normalizeModifications, parseCost } from './buildPlanner.js';
 import { getActiveOneTimeChecks, getVisibleReminders, oneTimeStatus } from './maintenanceWorkflow.js';
 import { todayLocalISO } from './maintenanceRules.js';
 import { vehicleLabel } from './vehicleData.js';
@@ -20,8 +20,10 @@ function buildSheet(sheet, columns, rows) {
 }
 
 function numberOrBlank(value) {
-  if (!String(value ?? '').trim()) return null;
-  const number = Number(value);
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const text = String(value).trim();
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return null;
+  const number = Number(text);
   return Number.isFinite(number) ? number : null;
 }
 
@@ -31,7 +33,7 @@ export function createVehicleWorkbook(vehicle, today = todayLocalISO()) {
     ['Modification', 30], ['Category', 18], ['Brand', 20], ['Status', 17], ['Priority', 13],
     ['Estimated cost (USD)', 24, usd], ['Actual cost (USD)', 23, usd],
     ['Installation date', 19], ['Notes', 44],
-  ], (vehicle.Modifications ?? []).map(normalizeModification).filter(mod => mod.title?.trim()).map(mod => [
+  ], normalizeModifications(vehicle.Modifications).filter(mod => mod.title).map(mod => [
     mod.title, mod.category, mod.brand, mod.status, mod.priority,
     parseCost(mod.estimatedCost), parseCost(mod.actualCost), mod.date, mod.notes,
   ]));
