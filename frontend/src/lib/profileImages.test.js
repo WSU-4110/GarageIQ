@@ -8,6 +8,9 @@ import {
   getVehiclePhotoUrl,
   hasCustomVehiclePhoto,
   isValidImageUrl,
+  MAX_IMAGE_FILE_MB,
+  MAX_IMAGE_FILE_BYTES,
+  validateImageFile,
 } from "./profileImages.js";
 import { emptyVehicle, getVehicles, payloadForVehicles } from "./vehicleData.js";
 
@@ -74,4 +77,94 @@ test("vehicleData preserves photoUrl across emptyVehicle, getVehicles, and paylo
 
   const list = getVehicles(payload);
   assert.equal(list[0].photoUrl, "https://example.com/wrx.jpg");
+});
+test("maximum image upload limit is 15 MB", () => {
+  assert.equal(MAX_IMAGE_FILE_MB, 15);
+  assert.equal(MAX_IMAGE_FILE_BYTES, 15 * 1024 * 1024);
+});
+
+test("accepts images below the original upload limit", () => {
+  const file = {
+    type: "image/jpeg",
+    size: 5 * 1024 * 1024,
+  };
+
+  assert.equal(validateImageFile(file), true);
+});
+
+test("accepts images above the previous 10 MB limit", () => {
+  const file = {
+    type: "image/png",
+    size: 12 * 1024 * 1024,
+  };
+
+  assert.equal(validateImageFile(file), true);
+});
+
+test("accepts images exactly at the maximum upload limit", () => {
+  const file = {
+    type: "image/jpeg",
+    size: MAX_IMAGE_FILE_BYTES,
+  };
+
+  assert.equal(validateImageFile(file), true);
+});
+
+test("rejects images one byte above the maximum limit", () => {
+  const file = {
+    type: "image/jpeg",
+    size: MAX_IMAGE_FILE_BYTES + 1,
+  };
+
+  assert.throws(
+    () => validateImageFile(file),
+    /Image file must be 15 MB or smaller/
+  );
+});
+
+test("rejects non-image files", () => {
+  const file = {
+    type: "application/pdf",
+    size: 1024,
+  };
+
+  assert.throws(
+    () => validateImageFile(file),
+    /Please choose a valid image file/
+  );
+});
+
+test("rejects empty image files", () => {
+  const file = {
+    type: "image/png",
+    size: 0,
+  };
+
+  assert.throws(
+    () => validateImageFile(file),
+    /Image file is empty or invalid/
+  );
+});
+
+test("rejects missing image files", () => {
+  assert.throws(
+    () => validateImageFile(null),
+    /Please choose a valid image file/
+  );
+});
+
+test("rejects images with invalid file sizes", () => {
+  const file = {
+    type: "image/jpeg",
+    size: -1,
+  };
+
+  assert.throws(
+    () => validateImageFile(file),
+    /Image file is empty or invalid/
+  );
+});
+
+test("compressed image storage limit remains unchanged", () => {
+  assert.equal(MAX_STORED_DATA_URL_LENGTH, 350000);
 });

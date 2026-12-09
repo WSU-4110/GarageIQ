@@ -3,7 +3,7 @@ export const DEFAULT_VEHICLE_IMAGE =
 
 export const MAX_IMAGE_FILE_MB = 15;
 export const MAX_IMAGE_FILE_BYTES =
-MAX_IMAGE_FILE_MB * 1024 * 1024;
+  MAX_IMAGE_FILE_MB * 1024 * 1024;
 export const MAX_STORED_DATA_URL_LENGTH = 350000;
 
 export function getInitials(displayName) {
@@ -63,13 +63,24 @@ export function readImageDimensions(file) {
   });
 }
 
-export async function compressImageFile(file, { maxSize = 640, quality = 0.82 } = {}) {
+export function validateImageFile(file) {
   if (!file || typeof file.type !== "string" || !file.type.startsWith("image/")) {
     throw new Error("Please choose a valid image file (PNG, JPG, WebP, or GIF).");
   }
+
+  if (!Number.isFinite(file.size) || file.size <= 0) {
+    throw new Error("Image file is empty or invalid.");
+  }
+
   if (file.size > MAX_IMAGE_FILE_BYTES) {
     throw new Error(`Image file must be ${MAX_IMAGE_FILE_MB} MB or smaller.`);
   }
+
+  return true;
+}
+
+export async function compressImageFile(file, { maxSize = 640, quality = 0.82 } = {}) {
+  validateImageFile(file);
 
   const img = await readImageDimensions(file);
   const scale = Math.min(1, maxSize / Math.max(img.width || 1, img.height || 1));
