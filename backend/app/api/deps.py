@@ -9,6 +9,10 @@ def get_uid(
 ) -> str:
     if not settings.require_auth:
         return "dev-user"
+    return get_authenticated_uid(authorization)
+
+
+def get_authenticated_uid(authorization: str | None = Header(default=None)) -> str:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(401, "Missing bearer token")
     from app.core.firebase import verify_id_token
