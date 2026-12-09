@@ -239,3 +239,17 @@ main { width: calc(100% - 246px); margin-left: 246px; }
   .shop-panel { grid-template-columns: 1fr; }
   .shop-photo { min-height: 150px; }
 }
+
+.build-planner h2 { margin: 0 0 16px; }
+.build-progress { display: grid; gap: 8px; }
+.build-progress progress { width: 100%; accent-color: #a14b1f; }
+.build-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.build-mod-editor { border: 0; padding: 0; margin: 0; min-width: 0; }
+.build-mod-fields {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 140px));
+  gap: 8px;
+}
+.build-mod-fields label { display: grid; gap: 4px; font-size: 11px; }
+.garage-page-header .vehicle-export .secondary-button { font-size: 12px; }

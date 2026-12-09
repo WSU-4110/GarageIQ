@@ -1,3 +1,5 @@
+import { getVehicleServices } from './vehicleServices.js';
+
 // GarageIQ vehicle-scoped data. Older accounts may only have top-level fields.
 export const emptyVehicle = () => ({
   id: crypto.randomUUID(), Nickname: '', Year: '', Make: '', Model: '', Trim: '', Mileage: '', photoUrl: '',
@@ -14,7 +16,7 @@ export function getVehicles(profile) {
       id: v.id || `legacy-${i}`,
       // Only the legacy active vehicle may inherit top-level history on migration.
       Modifications: Array.isArray(v.Modifications) ? v.Modifications : (i === (profile.ActiveVehicleIndex || 0) ? profile.Modifications || [] : []),
-      Services: Array.isArray(v.Services) ? v.Services : (i === (profile.ActiveVehicleIndex || 0) ? profile.Services || [] : []),
+      Services: Array.isArray(v.Services) ? v.Services : (i === (profile.ActiveVehicleIndex || 0) ? getVehicleServices(profile) : getVehicleServices(v)),
       Reminders: Array.isArray(v.Reminders) ? v.Reminders : (i === (profile.ActiveVehicleIndex || 0) ? profile.Reminders || [] : []),
       ModMaintenanceIntervals: Array.isArray(v.ModMaintenanceIntervals) ? v.ModMaintenanceIntervals : (i === (profile.ActiveVehicleIndex || 0) ? profile.ModMaintenanceIntervals || [] : []),
       HiddenMaintenanceReminders: Array.isArray(v.HiddenMaintenanceReminders) ? v.HiddenMaintenanceReminders : (i === (profile.ActiveVehicleIndex || 0) ? profile.HiddenMaintenanceReminders || [] : []),
@@ -28,7 +30,7 @@ export function getVehicles(profile) {
     ...emptyVehicle(), id: 'legacy-0', Nickname: profile.Nickname || '',
     Year: profile.Year || '', Make: profile.Make || '', Model: profile.Model || '',
     Trim: profile.Trim || '', Mileage: profile.Mileage || '', Car: profile.Car || '', photoUrl: profile.photoUrl || '',
-    Modifications: profile.Modifications || [], Services: profile.Services || [],
+    Modifications: profile.Modifications || [], Services: getVehicleServices(profile),
     Reminders: profile.Reminders || [], ModMaintenanceIntervals: profile.ModMaintenanceIntervals || [], HiddenMaintenanceReminders: profile.HiddenMaintenanceReminders || [], ModMaintenanceCheckDecisions: profile.ModMaintenanceCheckDecisions || [], OneTimeMaintenanceChecks: profile.OneTimeMaintenanceChecks || [], BuildHistory: profile.BuildHistory || [],
   }];
 }
