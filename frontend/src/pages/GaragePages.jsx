@@ -3,7 +3,12 @@ import { Link } from 'react-router-dom';
 import useAuth from '../hooks/useAuth.js';
 import useUserProfile from '../hooks/useUserProfile.js';
 import { saveUserProfile } from '../lib/userProfile.js';
-import { toDateInputValue } from '../lib/profileDates.js';
+import {
+  BUILD_PRIORITIES, BUILD_STATUSES, normalizeModification, normalizeModifications, parseCost, validateBuildModifications,
+} from '../lib/buildPlanner.js';
+import BuildPlanner from '../components/BuildPlanner.jsx';
+import VehicleExportButton from '../components/VehicleExportButton.jsx';
+import { getVehicleServices } from '../lib/vehicleServices.js';
 import { getActiveVehicle, payloadForActiveUpdate, vehicleLabel } from '../lib/vehicleData.js';
 import GarageSidebar from '../components/GarageSidebar.jsx';
 import Advisor from './Advisor.jsx';
@@ -21,12 +26,7 @@ const categoryIcons = { Exhaust:'♨', Intake:'≋', Suspension:'⚙', Wheels:'�
 const brands = ['OEM','AEM','Akrapovič','APR','BBS','Bilstein','Borla','Cobb','Cusco','Eventuri','Garrett','HKS','Invidia','KW','Mishimoto','Perrin','RaceChip','STI','Tein','Tomei','Whiteline','Other'];
 const defaultMod = () => ({category:'Exhaust',title:'',brand:'',status:'Installed',date:'',price:'',notes:''});
 const defaultService = () => ({name:'',type:'Maintenance',date:'',mileage:'',notes:''});
-const initialMods = v => Array.isArray(v?.Modifications) ? v.Modifications.map(x=>typeof x==='string' ? {...defaultMod(),title:x,category:'Custom'}:{...defaultMod(),...x}) : [];
-const initialServices = v => Array.isArray(v?.Services) ? v.Services : [
-  {name:'Oil change',type:'Maintenance',date:toDateInputValue(v?.LastOilChange),mileage:'',notes:''},
-  {name:'Tire rotation',type:'Maintenance',date:toDateInputValue(v?.LastTireRotation),mileage:'',notes:''},
-  {name:'Transmission service',type:'Maintenance',date:toDateInputValue(v?.LastTransmissionService),mileage:'',notes:''},
-].filter(x=>x.date);
+const initialMods = vehicle => normalizeModifications(vehicle?.Modifications);
 const dateStr = d => d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}) : 'Not recorded';
 function pageDate(services) {const dates=services.map(s=>s.date).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d));return dates.length?dateStr(dates.sort().at(-1)):'Not recorded';}
 function Frame({title,kicker,subtitle,selected,children,extra}){
@@ -97,7 +97,7 @@ const rows = draft?.id === vehicle?.id ? (draft?.rows ?? initialMods(vehicle)) :
  async function archive(){const suggested=`Version ${history.length+1}`;const label=window.prompt('Name this build snapshot:',suggested);if(!label?.trim())return;await persist({Modifications:rows,BuildHistory:[...history,{label:label.trim(),archivedAt:new Date().toISOString(),modifications:structuredClone(rows)}]},'Build version archived.');}
  async function restore(build){if(!window.confirm(`Restore “${build.label}”? Your current build will be archived first.`))return;await persist({Modifications:build.modifications||[],BuildHistory:[...history,{label:`Before restoring ${build.label} — ${new Date().toLocaleDateString()}`,archivedAt:new Date().toISOString(),modifications:structuredClone(rows)}]},'Build restored; previous build backed up.');}
  if(loading)return <div className="auth-page">Loading modifications…</div>;
- return <Frame title="Build log & modifications" kicker="Primary build" subtitle="Organize modifications, track installation details, and review your previous builds." selected="Modifications">
+ return <Frame title="Build log & modifications" kicker="Primary build" subtitle="Organize modifications, track installation details, and review your previous builds." selected="Modifications" extra={<VehicleExportButton key={vehicle?.id} vehicle={vehicle} />}>
  {error&&<p className="form-message error-message">{error}</p>}{vehicle?<VehicleCard vehicle={vehicle}/>:<p>Add a vehicle in My Garage to begin.</p>}
  <section className="garage-panel mod-log"><div className="garage-panel-heading"><div><p className="eyebrow">Modification log</p><h2>Your modifications</h2></div><input className="garage-search" type="search" aria-label="Search modifications" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search modifications…"/></div>
  <div className="mod-log-tabs" role="group" aria-label="Filter by status">
@@ -121,8 +121,8 @@ export function MaintenancePage(){
  const [draft,setDraft]=useState(null);const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');
  const services =
   draft?.id === v?.id
-    ? (draft?.services ?? initialServices(v))
-    : initialServices(v);
+    ? (draft?.services ?? getVehicleServices(v))
+    : getVehicleServices(v);
 
 const reminders =
   draft?.id === v?.id
@@ -133,7 +133,7 @@ const reminders =
  function update(i,k,value){edit(services.map((r,j)=>j===i?{...r,[k]:value}:r));}
  async function save(){const validation=maintenanceError(services,reminders);if(validation){setMessage(validation);return;}setBusy(true);try{await saveUserProfile(user.uid,payloadForActiveUpdate(profile,{Services:services,Reminders:reminders}));setDraft(null);setMessage('Maintenance history and intervals saved.');}catch(e){setMessage(`Could not save: ${e.message}`);}finally{setBusy(false);}}
  if(loading)return <div className="auth-page">Loading maintenance…</div>;
- return <Frame title="Maintenance & repairs" kicker="Vehicle health" subtitle="Track service history, repairs, and custom time or mileage reminders." selected="Maintenance">
+ return <Frame title="Maintenance & repairs" kicker="Vehicle health" subtitle="Track service history, repairs, and custom time or mileage reminders." selected="Maintenance" extra={<VehicleExportButton key={v?.id} vehicle={v} />}>
  {error&&<p className="form-message error-message">{error}</p>}{v?<VehicleCard vehicle={v}/>:<p>Add a vehicle in My Garage to begin.</p>}
  <div className="maintenance-summary"><div><small>HISTORY ENTRIES</small><strong>{services.length}</strong></div><div><small>CUSTOM REMINDERS</small><strong>{reminders.length}</strong></div><div><small>LAST SERVICE</small><strong>{pageDate(services)}</strong></div></div>
 
