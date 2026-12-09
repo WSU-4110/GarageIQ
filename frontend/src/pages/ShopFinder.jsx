@@ -43,13 +43,13 @@ export default function ShopFinder() {
       <header className="garage-page-header"><div>
         <p className="eyebrow orange">GarageIQ • Shop discovery</p>
         <h1>Find performance shops</h1>
-        <p>Search real shop listings by ZIP code or city, service type and vehicle make.</p>
+        <p>Search real shop listings by US ZIP code or city and state, service type and vehicle make.</p>
       </div><Link className="secondary-button" to="/dashboard">← Back to overview</Link></header>
       <section className="garage-panel">
         <div className="garage-panel-heading"><div><p className="eyebrow">Location & expertise</p><h2>Search nearby shops</h2></div></div>
         <form className="shop-finder-form" onSubmit={handleSearch}>
-          <label>ZIP code or city
-            <input aria-label="ZIP code or city" placeholder="48212 or Detroit, MI" value={location} maxLength={100} minLength={2} onChange={event => setLocation(event.target.value)} required />
+          <label>ZIP code or city and state
+            <input aria-label="ZIP code or city and state" placeholder="48212 or Detroit, MI" value={location} maxLength={100} minLength={2} onChange={event => setLocation(event.target.value)} required />
           </label>
           <label>Service type
             <select aria-label="Service type" value={service} onChange={event => setService(event.target.value)}>
