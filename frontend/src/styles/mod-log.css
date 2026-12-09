@@ -1,0 +1,70 @@
+/* Modification log (Modifications page) */
+.mod-log{--installed:#1f7a4f;--installed-bg:#e8f6ef;--installed-line:#c4e5d3;--planned:#b4521f;--planned-bg:#fff2e9;--planned-line:#f6d6bf;--researching:#4b6178;--researching-bg:#eef2f6;--researching-line:#dce5ed;}
+
+/* Status filter tabs */
+.mod-log-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px;}
+.mod-log-tab{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid #e3e1dd;border-radius:999px;background:#fff;color:#4a4c4e;font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:border-color .15s ease,background .15s ease,color .15s ease;}
+.mod-log-tab span{min-width:20px;padding:1px 7px;border-radius:999px;background:#f1f0ed;color:#6b6d6d;font-size:11px;text-align:center;}
+.mod-log-tab:hover{border-color:#cfccc6;}
+.mod-log-tab.active{border-color:#242526;background:#242526;color:#fff;}
+.mod-log-tab.active span{background:rgba(255,255,255,.18);color:#fff;}
+.mod-log-tab.status-installed.active{border-color:var(--installed);background:var(--installed);}
+.mod-log-tab.status-planned.active{border-color:var(--planned);background:var(--planned);}
+.mod-log-tab.status-researching.active{border-color:var(--researching);background:var(--researching);}
+.mod-log-tab:focus-visible{outline:2px solid #f46432;outline-offset:2px;}
+
+/* Groups */
+.mod-log-group{margin-top:20px;}
+.mod-log-group-title{display:flex;align-items:center;gap:9px;margin:0 0 10px;color:#202224;font-size:13px;font-weight:800;letter-spacing:.01em;}
+.mod-log-group-title small{color:#8a8c8c;font-size:11px;font-weight:600;}
+.mod-log-dot{width:8px;height:8px;border-radius:50%;background:#b9bbbb;}
+.mod-log-dot.status-installed{background:var(--installed);}
+.mod-log-dot.status-planned{background:#f46432;}
+.mod-log-dot.status-researching{background:#7d93aa;}
+.mod-log-list{display:grid;gap:10px;}
+
+/* Row card */
+.mod-log-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:14px;align-items:start;padding:14px 14px 14px 16px;border:1px solid #e8e6e2;border-radius:11px;background:#fff;transition:border-color .15s ease,box-shadow .15s ease;}
+.mod-log-row:hover,.mod-log-row:focus-within{border-color:#dcd6d0;box-shadow:0 6px 18px rgba(33,29,26,.06);}
+.mod-log-icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;background:#fff1eb;color:#e96533;font-size:18px;}
+.mod-log-main{display:grid;gap:10px;min-width:0;}
+.mod-log input,.mod-log select{box-sizing:border-box;width:100%;min-width:0;height:36px;padding:7px 10px;border:1px solid #dedcd8;border-radius:7px;background:#fff;color:#242526;font:inherit;font-size:13px;}
+.mod-log input:focus,.mod-log select:focus{outline:none;border-color:#f46432;box-shadow:0 0 0 3px rgba(244,100,50,.14);}
+.mod-log input.mod-log-title{height:38px;padding:6px 10px;border-color:transparent;background:transparent;font-size:15px;font-weight:700;color:#17191a;}
+.mod-log input.mod-log-title:hover{border-color:#e6e4e0;}
+.mod-log input.mod-log-title:focus{background:#fff;border-color:#f46432;}
+.mod-log input.mod-log-title::placeholder{color:#b0b2b2;font-weight:600;}
+.mod-log-fields{display:grid;grid-template-columns:minmax(115px,.9fr) minmax(125px,1fr) minmax(135px,1fr) minmax(100px,.75fr) minmax(150px,1.5fr);gap:10px;}
+.mod-log-price-input{position:relative;display:block;}
+.mod-log-price-input b{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#8a8c8c;font-size:13px;font-weight:600;pointer-events:none;}
+.mod-log .mod-log-price-input input{padding-left:22px;font-variant-numeric:tabular-nums;}
+.mod-log-group-total{margin-left:auto;padding:3px 10px;border-radius:999px;background:#f4f3f0;color:#3e4246;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;}
+.mod-log-field{display:grid;gap:4px;align-content:start;min-width:0;}
+.mod-log-field>span{color:#8a8c8c;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;}
+.mod-log-field .garage-brand-field{gap:6px;}
+.mod-log-row:not(:has(input[type=date])) .mod-log-notes{grid-column:span 2;}
+
+/* Status + remove */
+.mod-log-side{display:flex;align-items:center;gap:6px;}
+.mod-log select.mod-log-status{width:auto;min-width:122px;height:32px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;}
+.mod-log select.status-installed{border-color:var(--installed-line);background:var(--installed-bg);color:var(--installed);}
+.mod-log select.status-planned{border-color:var(--planned-line);background:var(--planned-bg);color:var(--planned);}
+.mod-log select.status-researching{border-color:var(--researching-line);background:var(--researching-bg);color:var(--researching);}
+.mod-log-remove{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid transparent;border-radius:8px;background:none;color:#a3a5a5;font-size:20px;line-height:1;cursor:pointer;transition:color .15s ease,background .15s ease,border-color .15s ease;}
+.mod-log-remove:hover,.mod-log-remove:focus-visible{border-color:#f3cfc9;background:#fdf1ef;color:#ce392d;}
+
+/* Empty + footer */
+.mod-log-empty{display:grid;gap:4px;justify-items:center;margin-top:16px;padding:30px 16px;border:1px dashed #e0ddd8;border-radius:11px;background:#fcfbf9;text-align:center;}
+.mod-log-empty strong{color:#202224;font-size:14px;}
+.mod-log-empty span{color:#6b6d6d;font-size:12px;}
+.mod-log-actions{align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid #efeeeb;}
+.mod-log-unsaved{margin-left:auto;padding:4px 10px;border-radius:999px;background:#fff6e0;color:#8a5a00;font-size:11px;font-weight:700;}
+
+@media(max-width:1100px){.mod-log-fields{grid-template-columns:1fr 1fr;}.mod-log-row:not(:has(input[type=date])) .mod-log-notes,.mod-log-notes{grid-column:1/-1;}}
+@media(max-width:620px){
+  .mod-log-row{grid-template-columns:34px minmax(0,1fr);gap:10px;padding:12px;}
+  .mod-log-icon{width:34px;height:34px;font-size:16px;}
+  .mod-log-side{grid-column:1/-1;justify-content:space-between;}
+  .mod-log-fields{grid-template-columns:1fr;}
+  .mod-log-notes{grid-column:auto;}
+}
