@@ -27,6 +27,7 @@ import {
   getVehiclePhotoUrl,
   hasCustomVehiclePhoto,
   isValidImageUrl,
+  MAX_IMAGE_FILE_MB,
 } from '../lib/profileImages.js';
 
 const vehicleProfiles = new VehicleProfileRepository(saveUserProfile);
@@ -260,7 +261,7 @@ export default function VehicleProfile() {
     if (
       draft?.base === profile &&
       JSON.stringify(draft.vehicles) !==
-        JSON.stringify(vehicleProfiles.list(profile))
+      JSON.stringify(vehicleProfiles.list(profile))
     ) {
       if (
         !window.confirm(
@@ -291,8 +292,7 @@ export default function VehicleProfile() {
     if (saving || !vehicles.length) return;
 
     const confirmed = window.confirm(
-      `Delete ${
-        vehicle.Nickname || vehicleLabel(vehicle)
+      `Delete ${vehicle.Nickname || vehicleLabel(vehicle)
       } and its saved history? This cannot be undone.`
     );
 
@@ -409,9 +409,13 @@ export default function VehicleProfile() {
                 className="secondary-button"
                 onClick={() => photoInputRef.current?.click()}
                 disabled={saving}
+                title={`Maximum file size: ${MAX_IMAGE_FILE_MB} MB`}
               >
                 Upload photo
               </button>
+              <small className="profile-upload-hint">
+                Max file size: {MAX_IMAGE_FILE_MB} MB
+              </small>
               <button
                 type="button"
                 className="secondary-button"
@@ -618,11 +622,10 @@ export default function VehicleProfile() {
             </label>
 
             <div
-              className={`recommendation-note ${
-                supported
+              className={`recommendation-note ${supported
                   ? 'recommendation-supported'
                   : ''
-              }`}
+                }`}
             >
               {supported
                 ? '✓ Supported for recommendations. Explore the modification advisor.'
@@ -674,9 +677,8 @@ export default function VehicleProfile() {
             {vehicles.map((v, i) => (
               <button
                 key={v.id || i}
-                className={`vehicle-list-item ${
-                  i === selected ? 'selected' : ''
-                }`}
+                className={`vehicle-list-item ${i === selected ? 'selected' : ''
+                  }`}
                 onClick={() =>
                   switchSelected(i)
                 }

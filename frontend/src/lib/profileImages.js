@@ -1,7 +1,9 @@
 export const DEFAULT_VEHICLE_IMAGE =
   "https://images.unsplash.com/photo-1486006920555-c77dcf18193c?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=85&w=1600";
 
-export const MAX_IMAGE_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_IMAGE_FILE_MB = 15;
+export const MAX_IMAGE_FILE_BYTES =
+MAX_IMAGE_FILE_MB * 1024 * 1024;
 export const MAX_STORED_DATA_URL_LENGTH = 350000;
 
 export function getInitials(displayName) {
@@ -66,7 +68,7 @@ export async function compressImageFile(file, { maxSize = 640, quality = 0.82 } 
     throw new Error("Please choose a valid image file (PNG, JPG, WebP, or GIF).");
   }
   if (file.size > MAX_IMAGE_FILE_BYTES) {
-    throw new Error("Image file must be 10 MB or smaller.");
+    throw new Error(`Image file must be ${MAX_IMAGE_FILE_MB} MB or smaller.`);
   }
 
   const img = await readImageDimensions(file);
